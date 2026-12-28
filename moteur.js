@@ -275,7 +275,7 @@ var Echecs = (function () {
     return Math.round(s * pos.trait) + 8;
   }
 
-  function chercher(fen, historique, { temps = 1000, profondeur = 40, large = 0 } = {}) {
+  function chercher(fen, historique, { temps = 1000, profondeur = 40, large = 0, complet = false } = {}) {
     const pos = new Position(fen), fini = Date.now() + temps;
     const vues = new Map(); for (const h of historique || []) vues.set(h, (vues.get(h) || 0) + 1);
     const TT = new Map(), tueurs = [], histo = new Int32Array(13 * 128), chemin = [];
@@ -374,7 +374,7 @@ var Echecs = (function () {
         tour.push({ m: c.m, v }); if (v > alpha) { alpha = v; choix = c.m; note = v; }
       }
       if (!stop) { racine = tour.sort((a, b) => b.v - a.v); atteinte = prof; choix = racine[0].m; note = racine[0].v; }
-      if (racine.length === 1 || Math.abs(note) > MAT - 100) break;
+      if ((racine.length === 1 && !complet) || Math.abs(note) > MAT - 100) break;   // complet : l'analyse veut une vraie note, même pour un coup forcé
       if (Date.now() > fini - temps * 0.45) break;
     }
     if (large && atteinte) {                                     // niveaux doux : choisir parmi les coups voisins du meilleur

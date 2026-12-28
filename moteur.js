@@ -275,7 +275,7 @@ var Echecs = (function () {
     return Math.round(s * pos.trait) + 8;
   }
 
-  function chercher(fen, historique, { temps = 1000, profondeur = 40, large = 0, complet = false } = {}) {
+  function chercher(fen, historique, { temps = 1000, profondeur = 40, large = 0, complet = false, limite = 1e9, aveugle = 0 } = {}) {
     const pos = new Position(fen), fini = Date.now() + temps;
     const vues = new Map(); for (const h of historique || []) vues.set(h, (vues.get(h) || 0) + 1);
     const TT = new Map(), tueurs = [], histo = new Int32Array(13 * 128), chemin = [];
@@ -292,7 +292,7 @@ var Echecs = (function () {
       return L.map((m, i) => i).sort((a, b) => n[b] - n[a]).map(i => L[i]);
     };
     const calme = (alpha, beta) => {
-      if ((++noeuds & 1023) === 0 && Date.now() > fini) stop = true;
+      if ((++noeuds & 1023) === 0 && (noeuds > limite || Date.now() > fini)) stop = true;
       if (stop) return 0;
       const e = evaluer(pos);
       if (e >= beta) return e;
@@ -310,7 +310,7 @@ var Echecs = (function () {
       return mieux;
     };
     const nega = (prof, alpha, beta, pli, nul) => {
-      if ((++noeuds & 1023) === 0 && Date.now() > fini) stop = true;
+      if ((++noeuds & 1023) === 0 && (noeuds > limite || Date.now() > fini)) stop = true;
       if (stop) return 0;
       const h = cle();
       if (pli && (pos.cinq >= 100 || vues.has(h) || chemin.includes(h) || pos.materielInsuffisant())) return 0;
@@ -361,6 +361,11 @@ var Echecs = (function () {
 
     let racine = pos.legaux().map(m => ({ m, v: 0 }));
     if (!racine.length) return null;
+    if (aveugle && Math.random() < aveugle) {                     // débutant : il regarde ce que le coup lui rapporte, pas la réponse
+      let m = racine[0].m, haut = -1e9;
+      for (const c of racine) { pos.jouer(c.m); const v = -evaluer(pos) + 130 * (Math.random() + Math.random() + Math.random() - 1.5); pos.annuler(); if (v > haut) { haut = v; m = c.m; } }
+      return { m, note: 0, profondeur: 0, noeuds: racine.length };
+    }
     let choix = racine[0].m, note = 0, atteinte = 0;
     for (let prof = 1; prof <= profondeur && !stop; prof++) {
       let alpha = -MAT; const tour = []; chemin.length = 0; chemin.push(cle());
@@ -375,7 +380,7 @@ var Echecs = (function () {
       }
       if (!stop) { racine = tour.sort((a, b) => b.v - a.v); atteinte = prof; choix = racine[0].m; note = racine[0].v; }
       if ((racine.length === 1 && !complet) || Math.abs(note) > MAT - 100) break;   // complet : l'analyse veut une vraie note, même pour un coup forcé
-      if (Date.now() > fini - temps * 0.45) break;
+      if (Date.now() > fini - temps * 0.45 || noeuds > limite * 0.5) break;
     }
     if (large && atteinte) {                                     // niveaux doux : choisir parmi les coups voisins du meilleur
       const L = racine.filter(c => c.v >= racine[0].v - large && racine[0].v < MAT - 100);

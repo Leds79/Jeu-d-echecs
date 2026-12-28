@@ -2,9 +2,10 @@
 <html lang="fr-CA">
 <head>
 <meta charset="utf-8">
+<meta name="author" content="Sylvain Leduc">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jeu d'échecs</title>
-<meta name="claude:search" content="Un jeu d'échecs complet à jouer dans la page : contre l'ordinateur, avec trois niveaux, ou à deux sur le même appareil, avec ou sans pendule (de 1 minute à 1 heure). Deux vues au choix : 3D, avec des pièces tournées, ou 2D, avec des pièces en bas-relief. Aussi : analyse de la partie, problèmes de mat en un, deux ou trois coups, mode face à face, statistiques et couleurs au choix. Chess board, chess game.">
+<meta name="claude:search" content="Un jeu d'échecs complet à jouer dans la page : contre l'ordinateur, avec huit niveaux du débutant à l'expert, ou à deux sur le même appareil, avec ou sans pendule (de 1 minute à 1 heure). Deux vues au choix : 3D, avec des pièces tournées autour desquelles on peut tourner et zoomer, ou 2D, avec des pièces en bas-relief. Aussi : analyse de la partie, erreurs à rejouer, problèmes de mat en un, deux ou trois coups, mode face à face, statistiques et couleurs au choix. Chess board, chess game.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600&family=Radio+Canada:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -28,7 +29,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 </head>
 <body>
 <style>
-.table{--asp:1.1318;--hc:11.0376%;--W:max(264px,min(100vw - 8px,(100dvh - 342px)*var(--asp),760px));--L:max(var(--W),min(100vw - 8px,480px));--u:calc(var(--W)/8.88);min-height:100%;display:grid;grid-template-columns:var(--L);justify-content:center;align-content:start;gap:10px;padding:12px 0 14px}
+.table{--pied:0px;--asp:1.1318;--hc:11.0376%;--W:max(264px,min(100vw - 8px,(100dvh - 342px - var(--pied))*var(--asp),760px));--L:max(var(--W),min(100vw - 8px,480px));--u:calc(var(--W)/8.88);min-height:100%;display:grid;grid-template-columns:var(--L);justify-content:center;align-content:start;gap:10px;padding:12px 0 14px}
 .table.plat{--asp:1;--hc:11.2613%}
 header{display:flex;align-items:center;gap:8px;padding-inline:8px}
 h1{font-size:34px;flex:1}
@@ -129,7 +130,24 @@ h1{font-size:34px;flex:1}
 .plat .promo button{aspect-ratio:1;background-image:var(--jeu2)}
 .tire i{transition:none}
 .attente .pieces,.attente .ombres,.attente .prises{opacity:0}
-.plateau>.cases.cases{pointer-events:auto;touch-action:none}
+/* Vue libre : l'échiquier dessiné en direct remplace les images dès que l'on tourne ou que l'on zoome */
+#toile{position:absolute;z-index:0;display:none;touch-action:none}
+.libre #toile{display:block}
+.libre .plateau{background:none;box-shadow:none}.libre .plateau::before{display:none}
+.libre .pieces,.libre .ombres,.libre .marques,.libre .coord{visibility:hidden}
+.libre .cases button{width:7%;height:7%}
+.tourne .cases,.tourne .cases button,.tourne #toile{cursor:grabbing}
+.peindre #fleches{visibility:hidden}
+.regard{position:absolute;z-index:130;top:5px;right:5px;display:none;gap:6px}
+.libre .regard{display:grid}.peindre .regard{display:none}
+.regard button{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:rgb(var(--om)/.62);color:#fff;box-shadow:0 1px 5px rgb(var(--om)/.5),inset 0 0 0 1px rgba(255,255,255,.22)}
+.regard button:hover{background:rgb(var(--om)/.86)}
+.regard .loupe{display:none}
+@media(hover:hover) and (pointer:fine){.regard .loupe{display:grid}}
+.astuce{position:absolute;z-index:125;left:50%;bottom:23%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;width:max-content;max-width:94%;padding:9px 15px 9px 12px;border-radius:22px;background:rgb(var(--om)/.8);color:#fff;font-size:clamp(13.5px,3.7vw,15px);font-weight:500;line-height:1.2;pointer-events:none;animation:venir .45s both}
+.astuce[hidden]{display:none}
+@keyframes venir{from{opacity:0;translate:0 8px}}
+.plateau>.cases.cases{pointer-events:auto;touch-action:none;z-index:1}
 .cases button{position:absolute;width:11.2613%;height:var(--hc);transform:translate(-50%,-50%);cursor:default;touch-action:none}
 .cases button:focus-visible{outline:none}
 .cases .mien{cursor:grab}
@@ -153,6 +171,9 @@ h1{font-size:34px;flex:1}
     <div class="promo" id="promo" role="group" aria-label="Promotion du pion" hidden></div>
     <div class="arret" id="arret" hidden><b>Partie en pause</b><button id="reprendre">Reprendre</button></div>
     <svg id="fleches" aria-hidden="true"></svg>
+    <canvas id="toile" aria-hidden="true"></canvas>
+    <nav class="regard" aria-label="Vue libre"><button id="recentrer" aria-label="Revenir à la vue de départ" title="Revenir à la vue de départ"><svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4v4h4"/></svg></button><button class="loupe" id="plus" aria-label="S'approcher" title="S'approcher"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="loupe" id="moins" aria-label="S'éloigner" title="S'éloigner"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></nav>
+    <p class="astuce" id="astuce" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 12c0 2.2-3.8 4-8.5 4s-8.5-1.8-8.5-4S7.3 8 12 8c1.5 0 2.9.2 4.1.5M13.5 5.5l3 3-3 3"/></svg><span></span></p>
   </div>
   <section class="camp" id="campBas" aria-label="Joueur en bas de l'échiquier"></section>
 </main>
@@ -167,8 +188,8 @@ h1{font-size:34px;flex:1}
 .analyse .courbe{display:block}
 .courbe svg{display:block;width:100%;height:100%;stroke:none}
 .courbe output{position:absolute;top:5px;left:5px;padding:2px 7px;border-radius:5px;background:var(--papier);color:var(--plume);font-size:13px;font-weight:600;line-height:1.35;pointer-events:none;white-space:nowrap}
-.outils #solution,.outils .menu2,.probleme #avant,.probleme #apres,.probleme #retourner{display:none}
-.probleme #solution{display:inline-flex}
+.outils #solution,.outils #rejouer,.analyse #retourner,.outils .menu2,.probleme #avant,.probleme #apres,.probleme #retourner{display:none}
+.probleme #solution,.analyse .outils #rejouer{display:inline-flex}
 .outils{display:grid;grid-template-columns:1fr 48px 48px 1fr 104px;gap:8px;padding-inline:8px}
 .outils .bouton{padding-inline:8px}
 .bascule{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;height:44px;border-radius:7px;background:var(--voile)}
@@ -215,10 +236,13 @@ h1{font-size:34px;flex:1}
  .probleme .outils.outils{grid-template-columns:1fr 1fr}.probleme .bascule{grid-column:auto}
  .face .bascule{display:none}.face .couleurs.large{grid-column:1/-1}
 }
+/* Analyse : revoir une erreur ou les rejouer toutes */
+@media(max-width:919px) and (min-height:541px),(min-width:660px) and (max-height:540px){.analyse .outils{grid-template-columns:1fr 1fr 42px 42px 92px}.analyse #avant,.analyse #apres{order:1}.analyse .bascule{order:2}}
+@media(max-width:392px),(min-width:660px) and (max-height:540px){.analyse .outils #annuler svg,.analyse .outils #rejouer svg{display:none}}
 /* Appareil posé à plat : l'échiquier au milieu, une grande pendule devant chacun */
 @media(max-width:919px) and (min-height:541px){
- .table.analyse{--W:max(232px,min(100vw - 8px,(100dvh - 452px)*var(--asp),760px))}
- .table.probleme{--W:max(264px,min(100vw - 8px,(100dvh - 366px)*var(--asp),760px))}
+ .table.analyse{--W:max(232px,min(100vw - 8px,(100dvh - 452px - var(--pied))*var(--asp),760px))}
+ .table.probleme{--W:max(264px,min(100vw - 8px,(100dvh - 366px - var(--pied))*var(--asp),760px))}
  .table.face{--W:max(264px,min(100vw - 8px,100dvh - 226px,760px));align-content:center;gap:14px}
  .face header,.face .feuille,.face .bascule,.face #avant,.face #apres{display:none}
  .face .jeu{gap:12px}.face .camp.camp{height:54px}.face .camp b{font-size:19px}.face .camp small{font-size:15px}
@@ -235,6 +259,7 @@ h1{font-size:34px;flex:1}
     <button class="bouton carre" id="avant" aria-label="Coup précédent"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
     <button class="bouton carre" id="apres" aria-label="Coup suivant"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
     <button class="bouton" id="retourner" aria-label="Retourner l'échiquier" title="Retourner l'échiquier"><svg viewBox="0 0 24 24"><path d="M7 4v15m-4-4 4 4 4-4M17 20V5m-4 4 4-4 4 4"/></svg><span>Retourner</span></button>
+    <button class="bouton" id="rejouer"><svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5M4.5 4v4h4"/></svg>Rejouer</button>
     <button class="bouton" id="solution">Solution</button>
     <button class="bouton menu2" id="menu2"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
     <div class="bascule" role="group" aria-label="Vue de l'échiquier"><button id="v2" aria-pressed="false" aria-label="Vue 2D"><span>Vue </span>2D</button><button id="v3" aria-pressed="true" aria-label="Vue 3D"><span>Vue </span>3D</button></div>
@@ -246,6 +271,16 @@ h1{font-size:34px;flex:1}
     <ol id="coups"></ol>
   </section>
 </aside>
+
+<style>
+.don{display:none;margin:0;text-align:center;color:var(--doux);font-size:13.5px;line-height:18px}
+@media(max-width:919px) and (min-height:720px){.table{--pied:28px}.don{display:block}}
+@media(min-width:920px) and (min-height:541px){.don{display:block;position:fixed;left:0;right:0;bottom:calc(8px + var(--mb,0px));pointer-events:none}}
+.face .don,.peindre .don{display:none}
+.fiche .don{display:block;position:static;color:var(--gris);margin-top:-4px}
+@media(max-width:919px) and (min-height:720px),(min-width:920px) and (min-height:541px){.fiche .don{display:none}}
+</style>
+<footer class="don">Gracieuseté de Sylvain Leduc</footer>
 
 <style>
 .palette{position:relative;z-index:2;display:none;background:var(--papier);color:var(--plume);border-radius:12px;padding:12px;gap:12px;align-content:start;box-shadow:0 -2px 10px rgb(var(--om)/.3),0 8px 30px rgb(var(--om)/.45)}
@@ -331,7 +366,7 @@ h1{font-size:34px;flex:1}
 
 <style>
 @media(min-width:660px) and (max-height:540px){.table{--W:max(250px,min(100vw - 440px,(100dvh - 118px)*var(--asp)));padding-block:8px;row-gap:6px}.jeu{gap:4px}.camp{height:34px}.prises{--m:23px;height:34px}.pendule{height:30px;min-width:76px;font-size:20px}.serre i{margin-inline:calc(var(--m)*-.41)}h1{font-size:28px}.outils{grid-template-columns:1fr 42px 42px 44px 92px;gap:6px}.outils .carre{width:auto}.bascule{grid-column:auto}.bascule span,#retourner span,.couleurs.large{display:none}header .couleurs{display:inline-flex}.cote{gap:8px;height:calc(var(--W)/var(--asp) + 24px)}#etat{font-size:22px;min-height:1.1em}#pause{height:34px;margin-block:-5px}.analyse #etat,.probleme #etat{font-size:17px;min-height:2.3em}.courbe{height:54px}.probleme .outils.outils{grid-template-columns:1fr 1fr 92px}.face .couleurs.large{display:none}.face .outils{grid-template-columns:1fr 42px 42px 1fr}}
-dialog{border:0;padding:0;margin:max(12px,(100dvh - 800px)/2) auto auto;width:min(420px,100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;background:var(--papier);color:var(--plume);border-radius:6px;box-shadow:0 20px 70px rgba(15,1,0,.65)}
+dialog{border:0;padding:0;margin:max(12px,(100dvh - 880px)/2) auto auto;width:min(420px,100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;background:var(--papier);color:var(--plume);border-radius:6px;box-shadow:0 20px 70px rgba(15,1,0,.65)}
 dialog::backdrop{background:rgba(28,4,2,.62)}
 .fiche{padding:22px 20px 20px;display:grid;gap:18px}
 .volets{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:3px;border-radius:8px;background:var(--ligne)}
@@ -372,6 +407,9 @@ legend{padding:0 0 7px;font-weight:600}
 .choix span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px 8px;border:1.5px solid var(--ligne);border-radius:6px;line-height:1.2;font-size:15px}
 .choix input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--papier);font-weight:600}
 .choix input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.niveaux{gap:4px}.niveaux span{padding:0;font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
+legend i{font-style:normal;font-weight:500;color:var(--gris)}
+#ditNiveau{min-height:1.3em}
 .cadences{grid-auto-flow:row;grid-template-columns:auto repeat(4,minmax(0,1fr));align-items:center}
 .cadences b{font-weight:500;font-size:14.5px;padding-right:3px}
 .cadences span{min-height:44px;padding:4px 2px;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -392,11 +430,7 @@ legend{padding:0 0 7px;font-weight:600}
       <label><input type="radio" name="mode" id="mOrdi" value="ordi"><span>L'ordinateur</span></label>
       <label><input type="radio" name="mode" id="mDeux" value="deux"><span>À deux, sur cet appareil</span></label>
     </div></fieldset>
-    <fieldset id="fNiveau"><legend>Niveau</legend><div class="choix">
-      <label><input type="radio" name="niveau" id="n1" value="1"><span>Facile</span></label>
-      <label><input type="radio" name="niveau" id="n2" value="2"><span>Moyen</span></label>
-      <label><input type="radio" name="niveau" id="n3" value="3"><span>Difficile</span></label>
-    </div></fieldset>
+    <fieldset id="fNiveau"><legend>Niveau <span id="ditNom"></span></legend><div class="choix niveaux" id="niveaux"></div><p class="aide" id="ditNiveau"></p></fieldset>
     <fieldset id="fCamp"><legend>Vos pièces</legend><div class="choix">
       <label><input type="radio" name="camp" id="cB" value="1"><span>Blancs</span></label>
       <label><input type="radio" name="camp" id="cN" value="-1"><span>Noirs</span></label>
@@ -414,6 +448,7 @@ legend{padding:0 0 7px;font-weight:600}
       <b>Rapide</b><label><input type="radio" name="cadence" id="k10p0" value="10+0"><span>10 min</span></label><label><input type="radio" name="cadence" id="k10p5" value="10+5"><span>10 + 5</span></label><label><input type="radio" name="cadence" id="k15p0" value="15+0"><span>15 min</span></label><label><input type="radio" name="cadence" id="k15p10" value="15+10"><span>15 + 10</span></label>
       <b>Classique</b><label><input type="radio" name="cadence" id="k30p0" value="30+0"><span>30 min</span></label><label><input type="radio" name="cadence" id="k30p20" value="30+20"><span>30 + 20</span></label><label><input type="radio" name="cadence" id="k60p0" value="60+0"><span>1 h</span></label><label><input type="radio" name="cadence" id="k60p30" value="60+30"><span>60 + 30</span></label>
     </div><p class="aide" id="ditTemps"></p></fieldset>
+    <p class="don">Gracieuseté de Sylvain Leduc</p>
     </div>
     <div class="volet" id="oProb">
       <p class="aide" style="margin:0">Trouvez le mat dans le nombre de coups annoncé. La difficulté augmente d'un numéro à l'autre.</p>
@@ -434,8 +469,22 @@ const { Position, notation, nom } = Echecs;
 const dep = m => m & 127, arr = m => m >> 7 & 127, promo = m => m >> 14 & 7;
 
 /* ---------- État ---------- */
-const J = { mode: 'ordi', niveau: 2, choixCamp: 1, camp: 1, tourner: false, son: true, plat: false, teinte: '', miennes: '', cadence: '', face: false };   // teinte : six couleurs, ou rien pour celles d'origine
+// Nom, force mesurée contre Stockfish (points approximatifs), ce que l'on affronte, réglage du moteur
+const NIVEAUX = [null,
+  ['Débutant', 250, "Il joue au coup d'œil et laisse tout en prise.", { aveugle: .3, profondeur: 1, large: 260, temps: 300 }],
+  ['Novice', 550, "Il prend ce qu'il peut, sans voir la réplique.", { aveugle: .165, profondeur: 1, large: 150, temps: 300 }],
+  ['Facile', 900, 'Il évite les gros pièges, pas les petits.', { aveugle: .1, profondeur: 2, large: 150, temps: 500 }],
+  ['Amateur', 1250, 'Il punit les pièces oubliées.', { aveugle: .035, profondeur: 2, large: 75, temps: 500 }],
+  ['Intermédiaire', 1650, 'Il prépare de petites combinaisons.', { aveugle: .008, profondeur: 3, large: 60, temps: 900 }],
+  ['Confirmé', 2000, 'Il ne laisse presque rien passer.', { profondeur: 4, large: 24, temps: 1500 }],
+  ['Fort', 2300, 'Il calcule loin et use vos faiblesses.', { limite: 45000, temps: 2400 }],
+  ['Expert', 2600, 'Il joue à pleine puissance.', { temps: 2400 }]];
+const DEBUTS = { 7: { profondeur: 4, large: 18, temps: 1500 }, 8: { profondeur: 5, large: 16, temps: 1800 } };   // les plus forts varient leurs ouvertures
+const ANCIENS = [0, 3, 6, 8];                                     // les trois niveaux d'avant : Facile, Moyen, Difficile
+const J = { mode: 'ordi', niveau: 3, niveaux: 8, choixCamp: 1, camp: 1, tourner: false, son: true, plat: false, teinte: '', miennes: '', cadence: '', face: false, vue: '' };   // teinte : six couleurs, ou rien pour celles d'origine
 let coups = [], textes = [], cles = [], pos = new Position(), legaux = [], fin = null;
+let V3 = null, libre = false;                                     // vue libre : le dessin en trois dimensions, et s'il est à l'écran
+const sur = c => [(c & 7) - 3.5, (c >> 4) - 3.5];                 // place d'une case, depuis le centre de l'échiquier
 let vue = 0, retourne = false, choisi = -1, survol = -1, curseur = 20, clavier = false, demande = 0, attente = null;
 let depart = null, abandon = 0, idPartie = Date.now();             // position de départ d'un problème ; camp qui a abandonné ; numéro de la partie
 let prob = null, examen = null, analyse = false;                  // problème en cours ; résultat de l'analyse ; analyse ouverte
@@ -515,10 +564,12 @@ const lieu = c => {
   return [(BORD + f + .5) / LARG, (BORD + r + .5) * SIN / HAUT, r];
 };
 const pct = ([x, y]) => `left:${x * 100}%;top:${y * 100}%`;
+// Place d'une case à l'écran : dans les images, ou vue par la caméra
+const ecran = c => { if (!libre) return lieu(c); const [x, y] = V3.projeter(...V3.salle(sur(c))); return [x / plateau.clientWidth, y / plateau.clientHeight]; };
 
 /* ---------- Pièces à l'écran ---------- */
 const calme = matchMedia('(prefers-reduced-motion:reduce)');
-let dom = [];
+let dom = [], roque = false;
 // Pièce soulevée : la pièce, puis son ombre qui s'éloigne dans le sens de la lumière
 const soulever = (l, u) => aplat ? [`translateY(${-.35 * l * u}px) scale(${1 + .5 * l})`, `translate(${.9 * l * u}px,${.8 * l * u}px) scale(${1 + .5 * l})`]
   : [`translateY(${-l * u}px)`, `translate(${1.48 * l * u}px,${.705 * l * u}px)`];
@@ -527,7 +578,7 @@ function habiller(pc, couche) {
   const cl = (pc.p < 0 ? ' n' : ' b') + (couche ? ' couche' : ''); pc.el.className = 'p' + cl; pc.om.className = 'o' + cl;
   pc.im.style.backgroundPosition = couche ? `${pc.p > 0 ? 0 : aplat ? 20 : 44}% 100%` : `${a * 20}% ${pc.p > 0 ? 0 : 50}%`;
   pc.oi.style.backgroundPosition = couche ? '0 100%' : `${a % 3 * 50}% ${(a / 3 | 0) * 50}%`;
-  pc.couche = !!couche;
+  pc.couche = !!couche; if (libre) { V3.changer(pc, pc.p); V3.coucher(pc, pc.couche); }
 }
 function creer(p) {
   const pc = { p, c: -1, dx: 0, dy: 0, leve: 0 };
@@ -537,7 +588,7 @@ function creer(p) {
   habiller(pc); dom.push(pc); return pc;
 }
 function oter(pc, delai) {
-  dom = dom.filter(x => x !== pc);
+  dom = dom.filter(x => x !== pc); if (libre) V3.retirer(pc, delai && !calme.matches ? delai : undefined);
   const f = () => { pc.el.remove(); pc.om.remove(); };
   if (!delai || calme.matches) return f();
   for (const e of [pc.el, pc.om]) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, delay: Math.max(0, delai - 110), fill: 'forwards' });
@@ -545,9 +596,16 @@ function oter(pc, delai) {
 }
 function lever(pc, l) {
   pc.leve = l; const [a, b] = soulever(l, unite());
-  pc.im.style.transform = l ? a : ''; pc.oi.style.transform = l ? b : '';
+  pc.im.style.transform = l ? a : ''; pc.oi.style.transform = l ? b : ''; if (libre) V3.lever(pc, l > .2 ? .5 : l * 1.5);
 }
 function placer(pc, c, anime) {
+  if (!libre) return placerImage(pc, c, anime);
+  const b = sur(c), a = V3.ou(pc); placerImage(pc, c); if (!a) { V3.ajouter(pc, pc.p, b, anime && !calme.matches); return 0; }
+  const [x, y] = V3.salle(b), d = Math.hypot(x - a[0], y - a[1]), tire = a[2] > .3, k = Math.abs(pc.p); if (!anime || calme.matches || (d < .02 && a[2] < .02)) { V3.aller(pc, b); return 0; }
+  const ms = d < .3 ? 150 : tire ? 170 : Math.min(620, 270 + 42 * d) + (k === 2 ? 90 : 0);
+  V3.aller(pc, b, ms, tire ? 0 : k === 2 ? 1.1 : Math.min(.26, .06 + d * .03), roque && k === 4 ? (y < 0 ? .95 : -.95) : 0); return ms;   // au roque, la tour contourne le roi
+}
+function placerImage(pc, c, anime) {
   const n = lieu(c), v = pc.xy, u = unite(), W = plateau.clientWidth, H = plateau.clientHeight;
   for (const e of [pc.el, pc.om]) { e.getAnimations().forEach(a => a.cancel()); e.style.cssText = pct(n); e.classList.remove('tire'); }
   pc.el.style.zIndex = 10 + n[2];
@@ -573,11 +631,12 @@ function dessiner(t, m, anime) {
     const pc = dom.find(x => libres.has(x) && x.c === c && x.p === t[c]);
     if (pc) { libres.delete(pc); placer(pc, c, anime); } else manque.push(c);
   }
+  roque = [1, -1].some(s => [4, 6].every(k => manque.some(c => t[c] === s * k)));
   for (const c of manque) {
     let mieux = null, dm = 1e9;
     for (const x of libres) if (x.p === t[c]) { const d = m && x.c === dep(m) && c === arr(m) ? -1 : Math.hypot((x.c & 7) - (c & 7), (x.c >> 4) - (c >> 4)); if (d < dm) { dm = d; mieux = x; } }
     if (mieux) { libres.delete(mieux); ms = Math.max(ms, placer(mieux, c, anime)); }
-    else { const pc = creer(t[c]); placer(pc, c); if (anime && !calme.matches) for (const e of [pc.el, pc.om]) e.animate([{ opacity: 0 }, { opacity: 1 }], 200); }
+    else { const pc = creer(t[c]); placer(pc, c, anime && libre); if (anime && !calme.matches) for (const e of [pc.el, pc.om]) e.animate([{ opacity: 0 }, { opacity: 1 }], 200); }
   }
   for (const x of libres) oter(x, ms);
   for (const x of dom) if (x.mue) { x.mue = false; setTimeout(() => habiller(x), ms * .8); }
@@ -594,6 +653,7 @@ function positionA(n) { if (n === coups.length) return pos; const p = new Positi
 function marquer(p = positionA(vue)) {
   const L = [], m = coups[vue - 1], jg = jugement(vue), k = 'dernier' + (jg ? ' ' + jg.k : '');
   if (vue) L.push([dep(m), k], [arr(m), k]);
+  else if (prob && prob.avant) L.push([dep(prob.avant), 'dernier'], [arr(prob.avant), 'dernier']);
   if (prob && prob.indice >= 0) L.push([prob.indice, 'indice']);
   if (p.enEchec()) L.push([p.rois[p.trait > 0 ? 0 : 1], 'echec']);
   if (choisi >= 0) {
@@ -603,6 +663,7 @@ function marquer(p = positionA(vue)) {
   if (survol >= 0) L.push([survol, 'survol']);
   if (clavier) L.push([curseur, 'curseur']);
   marques.innerHTML = L.map(([c, k]) => `<i class="${k}" style="${pct(lieu(c))}"></i>`).join('');
+  if (libre) V3.marquer(peint ? [] : L.map(([c, k]) => [c, ...MARQUES[k] || MARQUES.dernier]));
   const joue = jouable(), but = new Set(choisi >= 0 ? ciblesDe(choisi).map(arr) : []);
   for (const c in boutons) {
     const x = p.t[c], b = boutons[c], a = Math.abs(x);
@@ -611,16 +672,17 @@ function marquer(p = positionA(vue)) {
   }
   tracer(jg);
 }
+const MARQUES = { dernier: [0, 1], 'dernier gaffe': [0, 2], 'dernier faute': [0, 3], 'dernier inexact': [0, 4], choisi: [1, 1], survol: [1, 2], but: [1, 4], prise: [1, 8], echec: [2, 1], indice: [2, 2], curseur: [2, 4] };   // canal et valeur, pour la vue libre
 // Au-dessus des pièces : meilleur coup selon l'analyse, jugement du coup joué, indice d'un problème
 function tracer(jg) {
-  const H = HAUT * 100, e = $('fleches'), P = c => { const [x, y] = lieu(c); return [x * 888, y * H]; }; let h = '';
+  const H = HAUT * 100, e = $('fleches'), P = c => { const [x, y] = ecran(c); return [x * 888, y * H]; }, g = libre ? Math.min(2, V3.echelle() / unite()) : 1; let h = '';
   const fleche = m => {
-    const [a, b] = P(dep(m)), [c, d] = P(arr(m)), l = Math.hypot(c - a, d - b), u = (c - a) / l, v = (d - b) / l, X = (t, w) => `${(a + u * t - v * w).toFixed(1)} ${(b + v * t + u * w).toFixed(1)}`;
+    const [a, b] = P(dep(m)), [c, d] = P(arr(m)), l = Math.hypot(c - a, d - b), u = (c - a) / l, v = (d - b) / l, f = Math.min(g, l / 62), X = (t, w) => ((t = t > l / 2 ? l - (l - t) * f : t * f), w *= f, `${(a + u * t - v * w).toFixed(1)} ${(b + v * t + u * w).toFixed(1)}`);
     return `<path d="M${X(20, 8)}L${X(l - 38, 8)}L${X(l - 38, 25)}L${X(l + 4, 0)}L${X(l - 38, -25)}L${X(l - 38, -8)}L${X(20, -8)}Z"/>`;
   };
   if (jg && jg.mieux) h += fleche(jg.mieux);
   if (prob && prob.fleche) h += fleche(prob.fleche);
-  if (jg && jg.glyphe) { const [x, y] = P(arr(coups[vue - 1])), k = 888 / (plateau.clientWidth || 400), X = Math.min(888 - 14 * k, x + 36), Y = y - 34 * SIN; h += `<g class="${jg.k}"><circle cx="${X}" cy="${Y}" r="${12.5 * k}" stroke-width="${2 * k}"/><text x="${X}" y="${Y + k}" font-size="${14 * k}">${jg.glyphe}</text></g>`; }
+  if (jg && jg.glyphe) { const [x, y] = P(arr(coups[vue - 1])), k = 888 / (plateau.clientWidth || 400), X = Math.min(888 - 14 * k, x + 36 * g), Y = y - 34 * SIN * g; h += `<g class="${jg.k}"><circle cx="${X}" cy="${Y}" r="${12.5 * k}" stroke-width="${2 * k}"/><text x="${X}" y="${Y + k}" font-size="${14 * k}">${jg.glyphe}</text></g>`; }
   e.setAttribute('viewBox', `0 0 888 ${H}`); e.innerHTML = h;
 }
 
@@ -628,13 +690,13 @@ const VALEUR = [0, 1, 3, 3, 5, 9, 0];
 function camps(p) {
   let ecartM = 0; for (let c = 0; c < 120; c++) if (!(c & 0x88)) ecartM += Math.sign(p.t[c]) * VALEUR[Math.abs(p.t[c])];
   const prises = []; for (let i = 0; i < vue; i++) prises.push(p.pile[i * 7 + 1]);
-  const niveau = ['', 'facile', 'moyen', 'difficile'][J.niveau], face = enFace();
+  const face = enFace();
   const court = (J.cadence || analyse) && plateau.clientWidth < 480;
   for (const [id, s] of [['campHaut', retourne ? 1 : -1], ['campBas', retourne ? -1 : 1]]) {
     const pris = prises.filter(x => x * s < 0).map(Math.abs).sort((a, b) => b - a);   // pièces adverses prises par ce camp
     const e = $(id), av = s * ecartM;
     e.classList.toggle('trait', !fin && p.trait === s);
-    e.innerHTML = `<i class="pastille${s < 0 ? ' noire' : ''}"></i><div><b>${s > 0 ? 'Blancs' : 'Noirs'}</b><small>${face ? statut(s) : J.mode === 'deux' ? (court ? (s > 0 ? 'Joueur 1' : 'Joueur 2') : s > 0 ? 'Premier joueur' : 'Second joueur') : s === J.camp ? 'Vous' : 'Ordinateur' + (court ? '' : ', <span>niveau </span>' + niveau)}</small></div>` + (analyse ? resultats(s) :
+    e.innerHTML = `<i class="pastille${s < 0 ? ' noire' : ''}"></i><div><b>${s > 0 ? 'Blancs' : 'Noirs'}</b><small>${face ? statut(s) : J.mode === 'deux' ? (court ? (s > 0 ? 'Joueur 1' : 'Joueur 2') : s > 0 ? 'Premier joueur' : 'Second joueur') : s === J.camp ? 'Vous' : 'Ordinateur' + (court ? '' : ', niveau ' + J.niveau)}</small></div>` + (analyse ? resultats(s) :
       `<span class="prises${pris.length > 8 ? ' serre' : ''}" role="img" aria-label="${pris.length ? 'Pièces prises : ' + pris.map(a => NOMS[a]).join(', ') : 'Aucune prise'}">${pris.map((a, i) => `<i${i && pris[i - 1] !== a ? ' class="autre"' : ''} style="background-position:${(a - 1) * 20}% ${s < 0 ? 0 : 50}%"></i>`).join('')}</span><span class="avance">${av > 0 ? '+' + av : ''}</span>` + (J.cadence ? `<span class="pendule" id="${s > 0 ? 'tB' : 'tN'}" role="timer" aria-label="Temps des ${s > 0 ? 'Blancs' : 'Noirs'}"></span>` : ''));
   }
   montrer(); serrer();
@@ -683,17 +745,18 @@ function panneau() {
   if (prob) bandesProbleme(); else camps(p);
   $('etat').textContent = phrase();
   if (prob) { g.innerHTML = ICONE.indice + 'Indice'; g.disabled = !jouable(); $('solution').disabled = !jouable(); }
-  else if (analyse) { g.innerHTML = ICONE.erreur + 'Erreur'; g.disabled = !erreurs().length; }
+  else if (analyse) { g.innerHTML = ICONE.erreur + 'Erreur'; g.disabled = !erreurs().length; const pret = examen.notes.length > examen.n && erreurs().length > 0; $('rejouer').disabled = !pret; $('rejouer').classList.toggle('plein', pret); }
   else { g.innerHTML = direct ? ICONE.annuler + 'Annuler' : ICONE.reprendre + 'Revenir'; g.disabled = direct && !coups.length; }
   $('avant').disabled = !vue; $('apres').disabled = direct;
   $('son').innerHTML = J.son ? ICONE.son : ICONE.muet; $('son').setAttribute('aria-pressed', J.son);
   $('vide').hidden = !!coups.length || !!prob; $('arret').hidden = !arret;
-  contexte = prob ? (prob.etat === 'fini' ? ['Suivant', suivant] : null) : analyse ? ['Terminer', fermerAnalyse] : fin && coups.length > 1 ? ['Analyser', analyser] : minute() && !fin && coups.length > 1 ? [arret ? 'Reprendre' : 'Pause', () => { arreter('pause', !arret); sauver(); }] : null;
-  const b = $('pause'); b.hidden = !contexte; if (contexte) { b.textContent = contexte[0]; b.classList.toggle('plein', contexte[0] === 'Suivant' || contexte[0] === 'Analyser'); }
+  contexte = prob ? (prob.etat === 'fini' ? [prob.L && !prob.L.some(x => x.e === '0') ? 'Terminer' : 'Suivant', suivant] : null) : analyse ? ['Terminer', fermerAnalyse] : fin && coups.length > 1 ? ['Analyser', analyser] : minute() && !fin && coups.length > 1 ? [arret ? 'Reprendre' : 'Pause', () => { arreter('pause', !arret); sauver(); }] : null;
+  const b = $('pause'); b.hidden = !contexte; if (contexte) { b.textContent = contexte[0]; b.classList.toggle('plein', !!prob || contexte[0] === 'Analyser'); }
   $('v2').setAttribute('aria-pressed', J.plat); $('v3').setAttribute('aria-pressed', !J.plat);
-  const f = $('feuille'); f.classList.toggle('numeros', !!prob); f.setAttribute('aria-label', prob ? 'Numéros des problèmes' : 'Feuille de partie');
+  const f = $('feuille'); f.classList.toggle('numeros', !!prob); f.setAttribute('aria-label', !prob ? 'Feuille de partie' : prob.L ? 'Coups à corriger' : 'Numéros des problèmes');
   let h = '';
-  if (prob) h = PROBLEMES[prob.s].map((x, i) => { const e = (S.prob[prob.s] || '')[i] || '0'; return `<li class="numero"><button data-n="${i}" class="${['', 'ok', 'ok', 'vu'][e]}" aria-label="Problème ${i + 1}${['', ', résolu', ', résolu avec aide', ', solution vue'][e]}"${i === prob.i ? ' aria-current="true"' : ''}>${i + 1}</button></li>`; }).join('');
+  if (prob && prob.L) h = prob.L.map((x, i) => `<li class="numero"><button data-n="${i}" class="${['', 'ok', 'ok', 'vu'][x.e]}" aria-label="Erreur au coup ${(x.k + 1) >> 1}${['', ', corrigée', ', corrigée avec aide', ', solution vue'][x.e]}"${i === prob.i ? ' aria-current="true"' : ''}>${(x.k + 1) >> 1}</button></li>`).join('');
+  else if (prob) h = PROBLEMES[prob.s].map((x, i) => { const e = (S.prob[prob.s] || '')[i] || '0'; return `<li class="numero"><button data-n="${i}" class="${['', 'ok', 'ok', 'vu'][e]}" aria-label="Problème ${i + 1}${['', ', résolu', ', résolu avec aide', ', solution vue'][e]}"${i === prob.i ? ' aria-current="true"' : ''}>${i + 1}</button></li>`; }).join('');
   else for (let i = 0; i < textes.length; i += 2) h += `<li><span>${i / 2 + 1}.</span>` + [i, i + 1].filter(k => k < textes.length).map(k => { const j = jugement(k + 1); return `<button data-n="${k + 1}"${vue === k + 1 ? ' aria-current="true"' : ''}>${textes[k]}${j && j.glyphe ? `<sup class="${j.k}">${j.glyphe}</sup>` : ''}</button>`; }).join('') + '</li>';
   $('coups').innerHTML = h;
   const c = f.querySelector('[aria-current]');
@@ -707,7 +770,7 @@ function coordonnees() {
     h += `<span style="${pct([(BORD + i + .5) / LARG, (BORD + 8.235) * SIN / HAUT])}">${'abcdefgh'[f]}</span><span style="${pct([.205 / LARG, (BORD + i + .5) * SIN / HAUT])}">${r + 1}</span>`;
   }
   plateau.children[0].innerHTML = h;
-  for (const c in boutons) boutons[c].style.cssText = pct(lieu(+c));
+  for (const c in boutons) boutons[c].style.cssText = pct(ecran(+c));
 }
 function rafraichir(anime, m) {
   const p = positionA(vue), ms = dessiner(p.t, m, anime);
@@ -747,6 +810,7 @@ function renverser() {                                            // le roi mat�
   if (!fin || fin.type !== 'mat' || vue !== coups.length) return;
   const pc = dom.find(x => x.p === -6 * fin.gagne); if (!pc || pc.couche) return;
   if (calme.matches) return habiller(pc, true);
+  if (libre) { V3.coucher(pc, true, true); pc.couche = true; toc(400, .9, .8); toc(510, .45, .9); return; }
   pc.im.animate([{ transform: 'none' }, { transform: 'rotate(-5deg)', offset: .3 }, { transform: `rotate(${aplat ? 80 : 66}deg)` }], { duration: 430, easing: 'cubic-bezier(.5,0,.9,.6)' }).onfinish = () => {
     if (!fin || !dom.includes(pc)) return;
     habiller(pc, true); toc(0, .9, .8); toc(110, .45, .9);
@@ -754,9 +818,10 @@ function renverser() {                                            // le roi mat�
   };
 }
 // Sens de l'échiquier, vue de dessus, face à face : tout se recalcule ici
-function disposer(v = retourne) { retourne = v; geometrie(); coordonnees(); for (const x of dom) { x.dx = x.dy = 0; habiller(x, x.couche); } }
+function disposer(v = retourne, ms = 0) { const tour = v !== retourne; retourne = v; geometrie(); if (libre && aplat) sortir(); if (libre && tour) V3.tourner(v, ms); coordonnees(); for (const x of dom) { x.dx = x.dy = 0; habiller(x, x.couche); } }
 function orienter(v) {
   if (retourne === v) return;
+  if (libre) { choisi = -1; disposer(v, calme.matches ? 0 : 680); rafraichir(false); return sauver(); }        // l'échiquier pivote sur la table
   const f = () => { choisi = -1; disposer(v); rafraichir(false); sauver(); };
   if (calme.matches) return f();
   const L = [pieces, ombres]; const op = [1, .62];
@@ -781,6 +846,7 @@ function changerVue(plat) {
     main = null; cases.classList.remove('saisie'); fermerPromo(); choisi = survol = -1;
     J.plat = plat; disposer(); rafraichir(false); sauver();
   });
+  if (!plat) retrouver();
   if (calme.matches) return;
   pieces.animate([{ opacity: 0 }, { opacity: 0, offset: .2 }, { opacity: 1 }], DOUX); ombres.animate([{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: .62 }], DOUX);
 }
@@ -809,8 +875,7 @@ function commencer() {
 let ouvrier = null;
 try { ouvrier = new Worker('moteur.js'); ouvrier.onmessage = e => recevoir(e.data); ouvrier.onerror = () => { ouvrier = null; if (attente) surPlace(attente); if (analyse) examiner(); }; } catch { ouvrier = null; }
 function reglage() {
-  const o = J.niveau === 1 ? (Math.random() < .28 ? { profondeur: 1, large: 240, temps: 300 } : { profondeur: 2, large: 110, temps: 500 })
-    : J.niveau === 2 ? { profondeur: 4, large: 24, temps: 1500 } : coups.length < 8 ? { profondeur: 5, large: 16, temps: 1800 } : { temps: 2400 };
+  const o = { ...(coups.length < 8 && DEBUTS[J.niveau]) || NIVEAUX[J.niveau][3] };
   o.temps = Math.max(12, Math.min(o.temps, part() * .8)); return o;
 }
 // Avec pendule, l'ordinateur ménage son temps : une part de ce qui lui reste, plus l'essentiel de son ajout
@@ -822,7 +887,7 @@ function demander() {
   if (ouvrier) ouvrier.postMessage({ id: attente.id, fen: attente.fen, vues: attente.vues, opt: attente.opt }); else surPlace(attente);
 }
 function recevoir({ id, r }) {
-  if (typeof id === 'string') return retenir(id, r);                // réponse destinée à l'analyse
+  if (typeof id === 'string') return id[0] !== 'j' ? retenir(id, r) : void (prob && prob.juge === id && r && peser(-r.note));   // réponse destinée à l'analyse, ou au jugement d'un exercice
   if (!attente || attente.id !== id || !r) return;
   const d = attente;
   setTimeout(() => { if (attente !== d) return; attente = null; if (legaux.includes(r.m)) appliquer(r.m); }, Math.max(0, d.delai - (Date.now() - d.t)));
@@ -848,7 +913,7 @@ function ouvrirPromo(L, a) {
   const e = $('promo'), pc = objet(choisi), s = pos.trait; pc.dx = pc.dy = 0; placer(pc, choisi, true); survol = -1; marquer(pos);
   e.innerHTML = [5, 4, 3, 2].map(k => `<button data-k="${k}" aria-label="${NOMS[k]}" title="${NOMS[k]}" style="background-position:${(k - 1) * 20}% ${s > 0 ? 0 : 50}%"></button>`).join('');
   e.hidden = false; e.classList.toggle('envers', enFace() && (s > 0) === retourne);
-  const [x, y] = lieu(a), W = plateau.clientWidth, H = plateau.clientHeight, w = e.offsetWidth, h = e.offsetHeight;
+  const [x, y] = ecran(a), W = plateau.clientWidth, H = plateau.clientHeight, w = e.offsetWidth, h = e.offsetHeight;
   e.style.left = Math.max(4, Math.min(W - w - 4, x * W - w / 2)) + 'px'; e.style.top = Math.max(4, Math.min(H - h - 4, y * H - h * .42)) + 'px';
   const ouvert = performance.now();                                // le toucher qui ouvre le choix ne doit pas choisir
   e.onclick = v => { const b = v.target.closest('button'); if (!b || performance.now() - ouvert < 250) return; const m = L.find(z => promo(z) === +b.dataset.k); fermerPromo(); jouer(m); };
@@ -858,51 +923,151 @@ function fermerPromo() { $('promo').hidden = true; }
 
 // La case sous le doigt, et la pièce dont la tête dépasse sur cette case
 function viser(e, pos_ = pos) {
+  if (libre) { const t = V3.toucher(...ici(e), e.pointerType === 'touch' ? 5 : 1), c = t.dehors ? -1 : caseEn(t.x, t.y), p = t.piece ? t.piece.c : -1; return { sol: p >= 0 && (mien(p) || vise(p)) ? p : c, corps: p, z: t.z }; }
   const r = plateau.getBoundingClientRect(), u = r.width / LARG, x = (e.clientX - r.left) / u - BORD, y = (e.clientY - r.top) / u / SIN - BORD;
   const cs = (f, g) => f < 0 || f > 7 || g < 0 || g > 7 ? -1 : retourne ? g * 16 + 7 - f : (7 - g) * 16 + f;
   const f = Math.floor(x), g = Math.floor(y), sol = cs(f, g), dv = cs(f, g + 1);
   const p = dv >= 0 ? Math.abs(pos_.t[dv]) : 0;
   return { sol, corps: !aplat && p && Math.abs(x - f - .5) < .27 && g + 1 - y < Math.min(.36, TAILLE[p] * .5 / SIN - .5) ? dv : -1 };
 }
-let main = null;                                                  // geste en cours
-cases.addEventListener('pointerdown', e => {
-  if (e.button || main) return;
-  eveiller(); clavier = false; e.preventDefault();
-  if (peint) return designer(e);
+let main = null;                                                  // pièce ou case touchée
+// Autour de l'échiquier : un doigt sur le vide fait tourner, deux doigts rapprochent, déplacent et tournent
+const doigts = new Map(); let geste = null;
+const ici = e => { const r = plateau.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const paire = () => { const [a, b] = [...doigts.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])), a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+function rendre() {                                               // la pièce saisie retourne à sa case
+  const g = main; main = null; cases.classList.remove('saisie'); survol = -1; if (!g || g.c < 0) return;
+  const pc = objet(g.c); if (pc) placer(pc, g.c, true); choisir(-1);
+}
+function tourner(e) { if (!entrer()) return false; main = null; V3.arreter(); geste = { quoi: 'tourne', id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, vx: 0, vy: 0 }; q('.table').classList.add('tourne'); return true; }
+function poserDoigt(e) {
+  const droit = e.pointerType === 'mouse' && e.button === 2; if ((e.button && !droit) || (aplat && (droit || main))) return;
+  eveiller(); clavier = false; e.preventDefault(); $('astuce').hidden = true;
+  if (e.isPrimary) { doigts.clear(); geste = null; }                // un premier doigt : rien ne reste d'un geste interrompu
+  doigts.set(e.pointerId, ici(e)); try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+  if (doigts.size > 2 || (geste && geste.quoi !== 'tourne')) return;
+  if (doigts.size === 2) { if (main) rendre(); if (V3) V3.arreter(); revient = false; const o = paire(); geste = { quoi: 'pince', o, d0: o.d, a0: o.a, x0: o.x, y0: o.y }; return; }
+  if (libre) { V3.arreter(); revient = false; }
+  if (droit) return void tourner(e);
+  main = { id: e.pointerId, x: e.clientX, y: e.clientY, but: -1, c: -1 };
+  if (peint) return void (main.peint = true);
   if (!$('promo').hidden) { fermerPromo(); return choisir(-1); }
-  if (vue < coups.length) return;
-  if (!jouable()) return;
-  const { sol, corps } = viser(e), but = vise(corps) ? corps : vise(sol) ? sol : -1;
-  main = { id: e.pointerId, x: e.clientX, y: e.clientY, but, c: -1 };
-  try { cases.setPointerCapture(e.pointerId); } catch {}
-  if (but >= 0) return;
+  if (vue < coups.length || !jouable()) return;
+  const { sol, corps, z } = viser(e); let but = vise(corps) ? corps : vise(sol) ? sol : -1;
+  if (but < 0 && libre && choisi >= 0 && !mien(sol)) but = prochaine(e);
+  if (but >= 0) return void (main.but = but);
   const c = mien(corps) && ciblesDe(corps).length ? corps : mien(sol) ? sol : -1;
   if (c < 0) return choisir(-1);
-  main.c = c; main.deja = choisi === c; if (!main.deja) choisir(c);
-});
-cases.addEventListener('pointermove', e => {
-  if (!main || e.pointerId !== main.id || main.c < 0) return;
-  const dx = e.clientX - main.x, dy = e.clientY - main.y;
-  if (!main.tire && Math.hypot(dx, dy) < 7) return;
-  const pc = objet(main.c); if (!pc) return;
-  if (!main.tire) { main.tire = true; pc.el.classList.add('tire'); pc.om.classList.add('tire'); pc.el.style.zIndex = 95; cases.classList.add('saisie'); lever(pc, e.pointerType === 'touch' ? .55 : .3); }
-  pc.dx = dx; pc.dy = dy; pc.el.style.transform = pc.om.style.transform = `translate(${dx}px,${dy}px)`;
-  const s = viser(e).sol, n = vise(s) ? s : -1; if (n !== survol) { survol = n; marquer(pos); }
-});
-function lacher(e, annule) {
+  main.c = c; main.z = z || .3; main.q = ici(e); main.deja = choisi === c; if (!main.deja) choisir(c);
+}
+// Vue de côté, les cases du fond sont minces : un toucher tout près d'une case permise suffit
+function prochaine(e) { const [x, y] = ici(e); let m = -1, d = e.pointerType === 'touch' ? 20 : 9; for (const c of new Set(ciblesDe(choisi).map(arr))) { const [a, b] = ecran(c), k = Math.hypot(a * plateau.clientWidth - x, b * plateau.clientHeight - y); if (k < d) { d = k; m = c; } } return m; }
+function glisserDoigt(e) {
+  if (!doigts.has(e.pointerId)) return; doigts.set(e.pointerId, ici(e));
+  if (geste && geste.quoi === 'pince') {
+    if (doigts.size < 2) return; const n = paire(), o = geste.o; if (!geste.va && Math.abs(n.d - geste.d0) < 5 && Math.hypot(n.x - geste.x0, n.y - geste.y0) < 9 && Math.abs(n.a - geste.a0) < .07) return;
+    if (!geste.va) { if (!entrer()) return; geste.va = true; }
+    let da = n.a - o.a; da -= Math.round(da / 2 / Math.PI) * 2 * Math.PI; V3.zoomer(n.d / o.d, o.x, o.y, n.x - o.x, n.y - o.y); V3.orbiter(da, 0); geste.o = n; return;
+  }
+  if (geste && geste.quoi === 'tourne' && e.pointerId === geste.id) {
+    const dx = e.clientX - geste.x, dy = e.clientY - geste.y, dt = Math.max(1, e.timeStamp - geste.t), k = 2.7 / Math.min(520, plateau.clientWidth) / Math.sqrt(V3.cam.zoom), a = -dx * k, b = dy * k * .8; if (!dx && !dy) return;
+    V3.orbiter(a, b); geste.vx = geste.vx * .6 + a / dt * .4; geste.vy = geste.vy * .6 + b / dt * .4; geste.x = e.clientX; geste.y = e.clientY; geste.t = e.timeStamp; return;
+  }
   if (!main || e.pointerId !== main.id) return;
+  const dx = e.clientX - main.x, dy = e.clientY - main.y, loin = Math.hypot(dx, dy);
+  if (main.c < 0) { if (!aplat && loin > (main.but >= 0 ? 14 : 8)) { if (!V3) return void preparer(); if (tourner(e)) geste.t -= 16; } return; }
+  if (!main.tire && loin < 7) return;
+  const pc = objet(main.c); if (!pc) return;
+  if (!main.tire) {
+    main.tire = true; pc.el.classList.add('tire'); pc.om.classList.add('tire'); pc.el.style.zIndex = 95; cases.classList.add('saisie');
+    if (libre) { const p = V3.rayon(...main.q, main.z), o = V3.ou(pc); main.ox = o[0] - p[0]; main.oy = o[1] - p[1]; } lever(pc, e.pointerType === 'touch' ? .55 : .3);
+  }
+  let s;
+  if (libre) { const p = V3.rayon(...ici(e), main.z); s = caseEn(...V3.tirer(pc, p[0] + main.ox, p[1] + main.oy)); }
+  else { pc.dx = dx; pc.dy = dy; pc.el.style.transform = pc.om.style.transform = `translate(${dx}px,${dy}px)`; s = viser(e).sol; }
+  main.s = s; const n = vise(s) ? s : -1; if (n !== survol) { survol = n; marquer(pos); }
+}
+function lacher(e, annule) {
+  if (!doigts.delete(e.pointerId)) return;
+  if (geste) {
+    if (geste.quoi === 'tourne' && e.pointerId === geste.id) { if (!annule && !calme.matches && e.timeStamp - geste.t < 60) V3.lancer(geste.vx, geste.vy); geste = null; q('.table').classList.remove('tourne'); }
+    else if (geste.quoi !== 'tourne') { const c = V3 && V3.cam; if (libre && geste.va && c.zoom < 1.04 && Math.abs(c.az) < .035 && Math.abs(c.el - Math.PI / 3) < .035) { J.vue = ''; sortir(160); } geste = doigts.size ? { quoi: 'fini' } : null; }
+    return;
+  }
+  if (!main || e.pointerId !== main.id) return;
+  if (annule) return rendre();
   const g = main; main = null; cases.classList.remove('saisie');
-  if (annule) { survol = -1; if (g.c >= 0) { const pc = objet(g.c); if (pc) placer(pc, g.c, true); } return choisir(-1); }
+  if (g.peint) return designer(e);
   if (g.tire) {
-    const s = viser(e).sol; survol = -1;
+    const s = libre ? g.s : viser(e).sol; survol = -1;
     if (vise(s)) return jouerVers(s);
     const pc = objet(g.c); placer(pc, g.c, true); toc(110, .3); return choisir(s === g.c ? g.c : -1);
   }
-  if (g.but >= 0) { const v = viser(e); if (v.sol === g.but || v.corps === g.but) jouerVers(g.but); return; }
+  if (g.but >= 0) { const v = viser(e); if (v.sol === g.but || v.corps === g.but || (libre && prochaine(e) === g.but)) jouerVers(g.but); return; }
   if (g.deja) choisir(-1);
 }
-cases.addEventListener('pointerup', e => lacher(e));
-cases.addEventListener('pointercancel', e => lacher(e, true));
+for (const z of [cases, $('toile')]) {
+  z.addEventListener('pointerdown', poserDoigt); z.addEventListener('pointermove', glisserDoigt);
+  z.addEventListener('pointerup', e => lacher(e)); z.addEventListener('pointercancel', e => lacher(e, true));
+  z.addEventListener('contextmenu', e => { if (!aplat) e.preventDefault(); });
+  z.addEventListener('wheel', e => { if (aplat || !V3 || (e.deltaY > 0 && !libre) || (libre && e.deltaY > 0 && V3.cam.zoom <= 1)) return; e.preventDefault(); if (entrer()) V3.zoomer(Math.exp(-Math.max(-160, Math.min(160, e.deltaY * (e.deltaMode ? 30 : 1))) * (e.ctrlKey ? .011 : .0022)), ...ici(e)); }, { passive: false });
+}
+
+/* ---------- Vue libre : un véritable échiquier en trois dimensions (vue3d.js) prend la place des images ---------- */
+let pret3 = null, depose = 0, revient = false;                    // revient : la caméra est en route vers la vue de départ
+const toile = $('toile'), charger = src => new Promise((ok, non) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = non; document.head.append(e); });
+const caseEn = (x, y) => { const [a, b] = V3.plateau(x, y), f = Math.floor(a + 4), g = Math.floor(b + 4); return f < 0 || f > 7 || g < 0 || g > 7 ? -1 : g * 16 + f; };
+function preparer() {                                             // une seule fois, sans gêner l'ouverture de la page
+  return pret3 = pret3 || (async () => {
+    try {
+      const [D] = await Promise.all([fetch('pieces3d.json').then(x => x.json()), typeof Vue3D === 'undefined' && charger('vue3d.js')]);
+      const v = await Vue3D.creer(toile, D); if (!v) return false; v.surMouvement(suivre); V3 = v; await couleurs3(); await document.fonts.ready; v.lettres(getComputedStyle(document.body).fontFamily); return !!V3;
+    } catch { V3 = null; return false; }
+  })();
+}
+const photos = {}; let image3 = '';
+async function couleurs3() {
+  if (!V3) return; const v = V3, nom = J.teinte ? 'plateau-ton.webp' : 'plateau.webp', C = actuelles();
+  if (!photos[nom]) { const im = new Image(); im.src = nom; await im.decode(); photos[nom] = im; if (V3 !== v) return; if (nom !== (J.teinte ? 'plateau-ton.webp' : 'plateau.webp')) return couleurs3(); }
+  const st = getComputedStyle(racine), l = n => { const x = st.getPropertyValue('--' + n).trim(); return x[0] === '#' ? x : hexa(x.split(/\s+/).map(Number)); };
+  v.couleurs({ image: image3 === nom ? null : photos[nom], teint: !!J.teinte, cadre: C[1], clair: C[2], fonce: C[3], blancs: C[4], noirs: C[5], eclat: l('eclat'), or: l('or'), coord: l('coord'), om: l('om') }); image3 = nom;
+}
+function cadrerToile() {                                          // la toile déborde un peu du plateau, pour les ombres et les coins
+  const W = plateau.clientWidth, H = plateau.clientHeight, g0 = plateau.offsetLeft, c = q(peint ? '.palette' : '.cote'), aCote = c.offsetWidth && c.offsetLeft > g0 + W, g = Math.min(56, g0), d = Math.min(56, (aCote ? c.offsetLeft : racine.clientWidth) - g0 - W), h = Math.min(44, plateau.offsetTop), b = 44;
+  toile.style.cssText = `left:${-g}px;top:${-h}px;width:${W + g + d}px;height:${H + h + b}px`;
+  V3.tailler(W + g + d, H + h + b, { x: g, y: h, w: W, h: H }, devicePixelRatio || 1, [g > 12 ? g : 0, d > 12 ? d : 0, h, b]);
+}
+function entrer() {                                               // même point de vue que les images : le passage ne se voit pas
+  if (libre) { revient = false; return true; } if (!V3 || aplat) return false;
+  libre = true; Object.assign(V3.cam, V3.REPOS); cadrerToile(); V3.vider(); V3.tourner(retourne);
+  for (const x of dom) { V3.ajouter(x, x.p, sur(x.c)); if (x.couche) V3.coucher(x, true); if (x.leve) V3.lever(x, x.leve * 1.5); }
+  marquer(); V3.allumer(true); V3.peindreMaintenant(); q('.table').classList.add('libre'); try { localStorage.setItem('echecs.astuce', '1'); } catch {}
+  return true;
+}
+function sortir(ms) {                                             // retour à la vue de départ, puis aux images
+  if (!libre) return; revient = true; const f = () => { revient = false; if (!libre) return; libre = false; q('.table').classList.remove('libre', 'tourne'); V3.allumer(false); clearTimeout(depose); coordonnees(); marquer(); fermerPromo(); };
+  if (ms && !calme.matches) V3.partir({ ...V3.REPOS }, ms, f); else { V3.partir({ ...V3.REPOS }); f(); }
+}
+async function retrouver() {                                      // la vue laissée à la dernière visite
+  const v = J.vue.split(',').map(Number); if (v.length !== 5 || v.some(x => !Number.isFinite(x)) || aplat || !await preparer() || aplat || !J.vue) return;
+  revient = false; if (entrer()) V3.partir({ az: v[0], el: v[1], zoom: v[2], x: v[3], y: v[4] }, calme.matches ? 0 : 650);
+}
+function suivre() {                                               // la caméra bouge : ce qui est posé par-dessus suit, puis la vue est gardée
+  if ($('fleches').firstChild) tracer(jugement(vue)); clearTimeout(depose);
+  depose = setTimeout(() => { if (!libre || revient) return; const c = V3.cam; J.vue = [c.az, c.el, c.zoom, c.x, c.y].map(x => +x.toFixed(3)).join(); for (const k in boutons) boutons[k].style.cssText = pct(ecran(+k)); sauver(); }, 380);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && libre) V3.peindreMaintenant(); });
+const recentrer = () => { J.vue = ''; sortir(520); sauver(); };
+$('recentrer').onclick = recentrer;
+for (const [id, f] of [['plus', 1.45], ['moins', 1 / 1.45]]) $(id).onclick = () => { const c = V3.cam; revient = false; V3.partir({ zoom: Math.max(1, Math.min(6, c.zoom * f)) }, calme.matches ? 0 : 220); };
+toile.addEventListener('webglcontextlost', e => { e.preventDefault(); sortir(); V3 = null; image3 = ''; pret3 = Promise.resolve(false); });        // la carte graphique a tout oublié : retour aux images
+toile.addEventListener('webglcontextrestored', () => { pret3 = null; retrouver(); });
+setTimeout(() => (window.requestIdleCallback || setTimeout)(async () => {
+  if (!await preparer() || aplat || libre || J.vue) return; try { if (localStorage.getItem('echecs.astuce')) return; } catch { return; }
+  const a = $('astuce'); a.lastElementChild.textContent = matchMedia('(pointer:coarse)').matches ? 'Glissez pour tourner, pincez pour zoomer' : 'Glissez pour tourner, molette pour zoomer';
+  setTimeout(() => { if (libre || aplat || peint || prob || $('reglages').open) return; a.hidden = false; setTimeout(() => { if (!a.hidden) { a.hidden = true; try { localStorage.setItem('echecs.astuce', '1'); } catch {} } }, 7000); }, 900);
+}), 900);
+
 cases.addEventListener('click', e => {                            // clavier et lecteurs d'écran
   if (e.detail) return;
   const b = e.target.closest('button'); if (!b) return;
@@ -914,13 +1079,18 @@ cases.addEventListener('click', e => {                            // clavier et 
 cases.addEventListener('focusin', e => { const b = e.target.closest('button'); if (!b) return; curseur = +b.dataset.c; clavier = b.matches(':focus-visible'); marquer(); });
 cases.addEventListener('focusout', () => { if (clavier) { clavier = false; marquer(); } });
 cases.addEventListener('keydown', e => {
-  const d = { ArrowUp: 16, ArrowDown: -16, ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
+  const d = { ArrowUp: 16, ArrowDown: -16, ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d || e.shiftKey) return;
   e.preventDefault(); e.stopPropagation(); const n = curseur + (retourne ? -d : d); if (n & 0x88 || n < 0) return;
   boutons[curseur].tabIndex = -1; boutons[n].tabIndex = 0; boutons[n].focus();
 });
 boutons[curseur].tabIndex = 0;
 addEventListener('keydown', e => {
   if ($('reglages').open) return;
+  if (!aplat && V3 && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(range|text)$/.test(e.target.type)) {
+    const o = e.shiftKey && { ArrowLeft: [-.17, 0], ArrowRight: [.17, 0], ArrowUp: [0, .1], ArrowDown: [0, -.1] }[e.key], z = { '+': 1.25, '=': 1.25, '-': .8 }[e.key];
+    if (o || z) { e.preventDefault(); if (entrer()) { if (o) V3.orbiter(...o); else V3.partir({ zoom: Math.max(1, Math.min(6, V3.cam.zoom * z)) }, 160); } return; }
+    if (e.key === '0' && libre) return recentrer();
+  }
   if (peint) { if (e.key === 'Escape') ouvrirPalette(false); return; }
   if (e.key === 'Escape') { fermerPromo(); if (choisi >= 0) choisir(-1); }
   else if (prob) return;
@@ -930,6 +1100,7 @@ addEventListener('keydown', e => {
 
 /* ---------- Commandes ---------- */
 $('annuler').onclick = () => { eveiller(); prob ? indiquer() : analyse ? erreurSuivante() : defaire(); };
+$('rejouer').onclick = () => { eveiller(); rejouer(); };
 $('solution').onclick = () => { eveiller(); resoudre(); };
 $('campHaut').onclick = e => { if (e.target.closest('#quitter')) quitterProbleme(); };
 $('avant').onclick = () => { eveiller(); aller(vue - 1); };
@@ -940,13 +1111,15 @@ $('reprendre').onclick = () => { eveiller(); arreter('pause', false); sauver(); 
 const quitter = () => { if (enMarche()) { arreter('pause', true); sauver(); } };   // page quittée pendant la partie : personne ne perd de temps
 document.addEventListener('visibilitychange', () => { if (document.hidden) quitter(); }); addEventListener('pagehide', quitter);
 $('v2').onclick = () => changerVue(true);
-$('v3').onclick = () => changerVue(false);
+$('v3').onclick = () => J.plat ? changerVue(false) : libre && recentrer();
 $('son').onclick = () => { J.son = !J.son; eveiller(); panneau(); sauver(); if (J.son) setTimeout(toc, 60); };
-$('coups').onclick = e => { const b = e.target.closest('button'); if (b) prob ? ouvrirProbleme(prob.s, +b.dataset.n) : aller(+b.dataset.n); };
+$('coups').onclick = e => { const b = e.target.closest('button'); if (b) !prob ? aller(+b.dataset.n) : prob.L ? rejouer(+b.dataset.n) : ouvrirProbleme(prob.s, +b.dataset.n); };
+$('niveaux').innerHTML = NIVEAUX.map((n, i) => n && `<label><input type="radio" name="niveau" id="n${i}" value="${i}" aria-label="${i}, ${n[0]}"><span>${i}</span></label>`).join('');
 const reglages = $('reglages'), lu = n => q(`input[name=${n}]:checked`).value;
 let volet = 'partie', abandonne = 0;
 function champs() {
   const o = lu('mode') === 'ordi', [m, p] = lu('cadence').split('+').map(Number), po = lu('pose'); $('fNiveau').hidden = $('fCamp').hidden = !o; $('fPose').hidden = o;
+  const v = +lu('niveau'), [nom, force, dit] = NIVEAUX[v]; $('ditNom').innerHTML = `${v}, ${nom} <i>(environ ${force} points)</i>`; $('ditNiveau').textContent = dit;
   $('ditTemps').textContent = m ? `${m < 60 ? m + ' min' : '1 h'} par joueur${p ? `, plus ${p} s à chaque coup` : ''}.` : 'Chacun prend le temps qu\'il veut.';
   $('ditPose').textContent = { '': 'Les Blancs restent en bas.', tourner: "L'échiquier se retourne vers le joueur dont c'est le tour.", face: "Posez l'appareil à plat entre vous : chacun voit ses pièces et sa pendule à l'endroit." }[po];
 }
@@ -960,7 +1133,7 @@ function ouvrirMenu() {
   for (const [n, v] of [['mode', J.mode], ['niveau', J.niveau], ['camp', J.choixCamp], ['cadence', J.cadence], ['pose', J.face ? 'face' : J.tourner ? 'tourner' : '']]) q(`input[name=${n}][value="${v}"]`).checked = true;
   const attend = prob && prob.garde.coups.length, cours = !prob && !fin && coups.length > 1; abandonne = 0;
   $('enCours').hidden = !attend && !cours; $('ditCours').textContent = attend ? 'Votre partie vous attend.' : `Partie en cours, ${(coups.length + 1) >> 1} coups.`; $('abandonner').textContent = attend ? 'Reprendre' : 'Abandonner';
-  champs(); arreter('dialogue', true); reglages.showModal(); montrerVolet(prob ? 'prob' : 'partie');
+  champs(); arreter('dialogue', true); reglages.showModal(); montrerVolet(prob && !prob.L ? 'prob' : 'partie');
 }
 $('nouvelle').onclick = $('menu2').onclick = ouvrirMenu;
 $('volets').onclick = e => { const b = e.target.closest('button'); if (b) montrerVolet(b.dataset.o); };
@@ -986,9 +1159,9 @@ function abandonner() {
 }
 
 /* ---------- Statistiques : parties contre l'ordinateur et problèmes, gardés sur cet appareil ---------- */
-const CLE_S = 'echecs.stats.v1'; let S = { parties: [], prob: ['', '', '', ''] };
+const CLE_S = 'echecs.stats.v1'; const neuves = () => ({ niveaux: 8, parties: [], err: [0, 0], prob: ['', '', '', ''] }); let S = neuves();   // err : erreurs corrigées seul, erreurs rejouées
 function lireS() {
-  try { const x = JSON.parse(localStorage.getItem(CLE_S)); if (x && Array.isArray(x.parties)) S = { parties: x.parties.filter(p => p && [1, 0, -1].includes(p.q) && [1, 2, 3].includes(p.n)), prob: [0, 1, 2, 3].map(i => String((x.prob || [])[i] || '').replace(/[^0123]/g, '0')) }; } catch {}
+  try { const x = JSON.parse(localStorage.getItem(CLE_S)); if (x && Array.isArray(x.parties)) S = { niveaux: 8, parties: x.parties.filter(p => p && [1, 0, -1].includes(p.q)).map(p => x.niveaux === 8 ? p : { ...p, n: ANCIENS[p.n] }).filter(p => NIVEAUX[p.n]), err: Array.isArray(x.err) && x.err.length === 2 ? x.err.map(v => v > 0 ? Math.round(v) : 0) : [0, 0], prob: [0, 1, 2, 3].map(i => String((x.prob || [])[i] || '').replace(/[^0123]/g, '0')) }; } catch {}
 }
 function garderS() { try { localStorage.setItem(CLE_S, JSON.stringify(S)); } catch {} }
 lireS();
@@ -1009,21 +1182,22 @@ function montrerStats() {
   const v = compte(S.parties), notees = S.parties.filter(p => p.a >= 0), base = p => +(p.c || '0').split('+')[0];
   let h = N ? `<p class="grand"><b>${Math.round(100 * v[0] / N)} %</b> de victoires en ${N} partie${N > 1 ? 's' : ''} contre l'ordinateur${notees.length ? `<br>Précision moyenne : ${Math.round(notees.reduce((a, p) => a + p.a, 0) / notees.length)} % (${notees.length} analysée${notees.length > 1 ? 's' : ''})` : ''}</p>
     <div class="legende"><span><i class="vi"></i>Victoires</span><span><i class="nu"></i>Nulles</span><span><i class="de"></i>Défaites</span></div>
-    <div>${titre('Par niveau')}${['Facile', 'Moyen', 'Difficile'].map((n, i) => rangee(n, S.parties.filter(p => p.n === i + 1))).join('')}</div>
+    <div>${titre('Par niveau')}${NIVEAUX.map((n, i) => { const L = S.parties.filter(p => p.n === i); return n && L.length ? rangee('Niveau ' + i, L) : ''; }).join('')}</div>
     <div>${titre('Par cadence')}${GENRES.map(([n, a, b]) => rangee(n, S.parties.filter(p => base(p) >= a && base(p) <= b))).join('')}</div>`
     : `<p class="grand">Vos résultats contre l'ordinateur s'inscriront ici dès la première partie terminée.</p>`;
   h += `<div><h3>Problèmes résolus</h3>${[1, 2, 3].map(n => { const t = PROBLEMES[n].length, f = resolus(n); return `<div class="rangee" style="grid-template-columns:86px 1fr 62px"><span>Mat en ${n}</span><span class="jauge" style="grid-column:auto;--f:${100 * f / t}%"></span><span>${f} / ${t}</span></div>`; }).join('')}</div>`;
-  if (N || S.prob.some(x => /[12]/.test(x))) h += '<button type="button" class="effacer" id="effacer">Tout remettre à zéro</button>';
+  if (S.err[1]) h += `<div><h3>Erreurs rejouées</h3><div class="rangee" style="grid-template-columns:86px 1fr 62px"><span>Corrigées</span><span class="jauge" style="grid-column:auto;--f:${100 * S.err[0] / S.err[1]}%"></span><span>${S.err[0]} / ${S.err[1]}</span></div></div>`;
+  if (N || S.err[1] || S.prob.some(x => /[12]/.test(x))) h += '<button type="button" class="effacer" id="effacer">Tout remettre à zéro</button>';
   $('oStats').innerHTML = h;
 }
-$('oStats').onclick = e => { if (!e.target.closest('#effacer')) return; if (!efface++) return void (e.target.textContent = 'Confirmer : tout sera effacé'); S = { parties: [], prob: ['', '', '', ''] }; garderS(); montrerStats(); };
+$('oStats').onclick = e => { if (!e.target.closest('#effacer')) return; if (!efface++) return void (e.target.textContent = 'Confirmer : tout sera effacé'); S = neuves(); garderS(); montrerStats(); };
 
 /* ---------- Problèmes : mats en un, deux ou trois coups ---------- */
 // Avancement, un chiffre par problème : 1 résolu seul, 2 résolu avec aide ou après une erreur, 3 solution regardée
 const resolus = n => (S.prob[n].match(/[12]/g) || []).length;
 const uci = m => nom(dep(m)) + nom(arr(m)) + ['', '', 'n', 'b', 'r', 'q'][promo(m)];
 function montrerSeries() {
-  lireS(); const n0 = prob ? prob.s : +((q('input[name=serie]:checked') || {}).value || 1);
+  lireS(); const n0 = prob && !prob.L ? prob.s : +((q('input[name=serie]:checked') || {}).value || 1);
   $('series').innerHTML = [1, 2, 3].map(n => { const t = PROBLEMES[n].length, f = resolus(n); return `<label><input type="radio" name="serie" id="s${n}" value="${n}"${n === n0 ? ' checked' : ''}><span><b>Mat en ${n}</b><em>${f} sur ${t}</em><i class="jauge" style="--f:${100 * f / t}%"></i></span></label>`; }).join('');
 }
 const premierLibre = (n, i) => { const t = PROBLEMES[n].length, e = S.prob[n]; for (const v of '03') for (let k = 0; k < t; k++) { const j = (i + k) % t; if ((e[j] || '0') === v) return j; } return i % t; };
@@ -1035,13 +1209,15 @@ function ouvrirProbleme(n, i) {
   depart = fen; pos = new Position(depart); coups = []; textes = []; cles = [cle()]; reste = [0, 0]; temps = [[0, 0]]; vue = 0; choisi = survol = -1; fin = verdict();
   const a = [retourne, aplat]; disposer(prob.camp < 0); rafraichir(a[0] === retourne && a[1] === aplat); sauver();
 }
-function quitterProbleme() { if (!prob) return; const g = { ...prob.garde, J: { ...J } }; prob = null; demarrer(g); sauver(); }
+function quitterProbleme() { if (!prob) return; const g = { ...prob.garde, J: { ...J } }, L = prob.L; prob = null; demarrer(g); sauver(); if (L && examen) { examen.L = L; analyser(); examen.lu = false; const n = L.filter(x => x.e === '1' || x.e === '2').length; if (L.some(x => x.e !== '0')) examen.bilan = `${n} erreur${n > 1 ? 's' : ''} corrigée${n > 1 ? 's' : ''} sur ${L.length}.`; panneau(); } }
 function bandesProbleme() {
+  if (prob.L) return bandesLecon();
   const P = prob, f = resolus(P.s), h = $('campHaut'), b = $('campBas'); h.classList.remove('trait'); b.classList.toggle('trait', P.etat === 'cherche');
   h.innerHTML = `<div><b>Mat en ${P.s}</b><small>Problème ${P.i + 1} sur ${PROBLEMES[P.s].length}</small></div><button class="bouton" id="quitter">Quitter</button>`;
   b.innerHTML = `<i class="pastille${P.camp < 0 ? ' noire' : ''}"></i><div><b>${P.camp > 0 ? 'Blancs' : 'Noirs'}</b><small>Vous</small></div><span class="resolus">${f} résolu${f > 1 ? 's' : ''}</span>`;
 }
 function phraseProbleme() {
+  if (prob.L) return phraseLecon();
   const P = prob, c = P.camp > 0 ? 'Blancs' : 'Noirs';
   if (P.etat === 'montre') return 'Voici la solution.';
   if (P.etat === 'fini') return (P.aide > 1 ? 'La solution : ' + textes.join(' ') : P.erreurs || P.aide ? 'Résolu!' : 'Résolu du premier coup!') + (P.source ? ` ${P.source}.` : '');
@@ -1059,13 +1235,14 @@ function mene(m, n) {
   pos.annuler(); return ok;
 }
 const suivie = () => coups.every((m, i) => uci(m) === prob.ligne[i]);
-function bonCoup() { return (suivie() && legaux.find(m => uci(m) === prob.ligne[coups.length])) || legaux.find(m => mene(m, prob.reste)); }
+function bonCoup() { if (prob.L) return legaux.find(m => m === prob.L[prob.i].mieux); return (suivie() && legaux.find(m => uci(m) === prob.ligne[coups.length])) || legaux.find(m => mene(m, prob.reste)); }
 function defense() {                                              // la réponse qui résiste le plus longtemps
   if (suivie()) { const m = legaux.find(x => uci(x) === prob.ligne[coups.length]); if (m) return m; }
   let L = legaux; if (prob.reste > 1) { const t = L.filter(m => { pos.jouer(m); const v = pos.legaux().some(y => mene(y, 1)); pos.annuler(); return !v; }); if (t.length) L = t; }
   return L.slice().sort((a, b) => Math.abs(pos.t[arr(b)]) - Math.abs(pos.t[arr(a)]))[0];
 }
 function essayer(m) {
+  if (prob.L) return corriger(m);
   const P = prob, bon = P.reste > 2 ? uci(m) === P.ligne[0] : mene(m, P.reste);
   P.indice = -1; P.fleche = 0; P.rate = !bon; P.attend = true;
   if (bon) P.reste--; else P.erreurs++;
@@ -1084,6 +1261,7 @@ function indiquer() {
 }
 function resoudre() {                                             // joue la solution, coup par coup
   if (!prob || !jouable()) return; const P = prob; if (choisi >= 0) choisir(-1);
+  if (P.L) { const m = bonCoup(); if (!m) return; P.aide = 2; P.indice = -1; P.fleche = 0; P.rate = ''; appliquer(m); return retenue('3', P.L[P.i].av * P.camp); }
   P.etat = 'montre'; P.aide = 2; P.indice = -1; P.fleche = 0; P.rate = false;
   const pas = () => {
     if (prob !== P || P.etat !== 'montre') return; const moi = pos.trait === P.camp, m = moi ? bonCoup() : defense(); if (moi) P.reste--;
@@ -1092,9 +1270,62 @@ function resoudre() {                                             // joue la sol
   pas();
 }
 function suivant() {
+  if (prob.L) { const L = prob.L, i = [...L.keys()].map(k => (prob.i + 1 + k) % L.length).find(k => L[k].e === '0'); return i === undefined ? quitterProbleme() : rejouer(i); }
   const n = prob.s, t = PROBLEMES[n].length;
   if (resolus(n) === t) { const k = [1, 2, 3].find(x => resolus(x) < PROBLEMES[x].length); if (k) return ouvrirProbleme(k, premierLibre(k, 0)); }   // série terminée : la suivante
   ouvrirProbleme(n, premierLibre(n, (prob.i + 1) % t));
+}
+
+/* ---------- Rejouer ses erreurs : la position d'avant la faute, à soi de trouver mieux ; l'ordinateur juge le coup proposé ---------- */
+function rejouer(i = 0) {
+  let L = prob && prob.L; const garde = prob ? prob.garde : photo();
+  if (!L) {
+    if (!examen || examen.notes.length <= examen.n) return; L = examen.L || erreurs().map(k => ({ k, e: '0', joue: coups[k - 1], mieux: examen.coups[k - 1], av: examen.notes[k - 1], ap: examen.notes[k], fen: positionA(k - 1).fen(), avant: k > 1 ? coups[k - 2] : 0, dit: textes[k - 1], vues: cles.slice(0, k - 1), manque: examen.juges[k].manque, t: examen.juges[k].k }));
+    if (!L.length) return; if (!L.some(x => x.e === '0')) for (const x of L) x.e = '0'; i = Math.max(0, L[i].e === '0' ? i : L.findIndex(x => x.e === '0'));
+  }
+  serie++; figer(); demande++; attente = null; arrets.clear(); fermerPromo(); main = null; const E = L[i], a = [retourne, aplat, analyse]; analyse = false; examen = null; chute = abandon = 0;
+  prob = { L, i, s: 0, garde, ligne: [], camp: campDuCoup(E.k), reste: 1, etat: 'cherche', attend: false, rate: '', erreurs: 0, aide: 0, indice: -1, fleche: 0, avant: E.avant, mot: '' };
+  depart = E.fen; pos = new Position(depart); coups = []; textes = []; cles = [cle()]; reste = [0, 0]; temps = [[0, 0]]; vue = 0; choisi = survol = -1; fin = verdict();
+  const f = () => { disposer(prob.camp < 0); rafraichir(!a[2] && a[0] === retourne && a[1] === aplat); }; a[2] ? bouger(f) : f(); sauver();
+}
+const numero = E => `${(E.k + 1) >> 1}${E.k % 2 ? '.' : '…'} ${E.dit}`;
+// Note vue par le joueur qui corrige : positive, elle est pour lui
+const noteDe = v => v > MAT - 100 ? valeur(v).toLowerCase() : v < 100 - MAT ? 'mat subi' : valeur(v);
+function corriger(m) {
+  const P = prob, E = P.L[P.i], av = E.av * P.camp; P.indice = -1; P.fleche = 0; P.rate = ''; P.attend = true; appliquer(m);
+  if (m === E.joue) return refuser('Vous aviez déjà joué ce coup. Cherchez autre chose.', 900);
+  if (m === E.mieux) return accepter(av, true);
+  if (fin) return fin.type === 'mat' ? accepter(MAT, true) : peser(0);
+  P.juge = `j${++serie}`; panneau(); const d = { id: P.juge, fen: pos.fen(), vues: [...E.vues, cles[0]], opt: { temps: 520, profondeur: 14, complet: true } };
+  if (ouvrier) ouvrier.postMessage(d); else setTimeout(() => recevoir({ id: d.id, r: Echecs.chercher(d.fen, d.vues, { ...d.opt, temps: 200 }) }), 30);
+}
+function peser(v) {                                              // v : ce que vaut la position après le coup proposé, pour le joueur
+  const P = prob, E = P.L[P.i], av = E.av * P.camp, perte = gain(av) - gain(v); P.juge = '';
+  if (E.manque && v <= MAT - 100) return refuser(`${textes[0]} : ${noteDe(v)}. Mais il y a un mat en ${E.manque}.`, 1100);
+  if (perte < 5 || v >= av - 25) return accepter(v, false);
+  refuser(`${textes[0]} : ${noteDe(v)}. ${v > E.ap * P.camp + 60 ? 'C\'est mieux, mais pas encore assez.' : 'Cherchez encore.'}`, 1000);
+}
+function refuser(mot, ms) {
+  const P = prob; P.erreurs++; P.rate = mot; panneau(); toc(120, .4, .8);
+  setTimeout(() => { if (prob !== P) return; pos.annuler(); coups.pop(); textes.pop(); cles.pop(); temps.pop(); vue = 0; choisi = -1; fin = verdict(); P.attend = false; rafraichir(true); toc(200, .4, .8); }, ms);
+}
+function accepter(v, meilleur) { const P = prob; P.meilleur = meilleur; toc(320, .7, 1.7); toc(460, .8, 2.2); retenue(P.erreurs || P.aide ? '2' : '1', v); }
+function retenue(e, v) {                                          // l'exercice est fini ; le résultat ne compte qu'une fois
+  const P = prob, E = P.L[P.i]; P.etat = 'fini'; P.attend = false; P.v = v; if (!E.compte) { E.compte = true; lireS(); S.err[1]++; if (e === '1') S.err[0]++; garderS(); } if (E.e === '0' || e < E.e) E.e = e; panneau();
+}
+function phraseLecon() {
+  const P = prob, E = P.L[P.i], deux = J.mode === 'deux';
+  if (P.etat === 'fini') return `${P.aide > 1 ? 'La solution' : P.meilleur ? 'Le meilleur coup' : 'Bien vu'} : ${textes[0]}, ${noteDe(P.v)} au lieu de ${noteDe(E.ap * P.camp)}.`;
+  if (P.juge) return 'Voyons ce coup…';
+  if (P.rate) return P.rate;
+  if (P.fleche) return 'Voici le coup à jouer.';
+  if (P.indice >= 0) return `Indice : jouez ${['', 'ce pion', 'ce cavalier', 'ce fou', 'cette tour', 'cette dame', 'ce roi'][Math.abs(pos.t[P.indice])]}.`;
+  return `${!deux ? 'Vous aviez' : P.camp > 0 ? 'Les Blancs ont' : 'Les Noirs ont'} joué ${numero(E)}. Trouvez ${E.manque ? `le mat en ${E.manque}` : 'mieux'}.`;
+}
+function bandesLecon() {
+  const P = prob, E = P.L[P.i], n = P.L.filter(x => x.e === '1' || x.e === '2').length, h = $('campHaut'), b = $('campBas');  h.classList.remove('trait'); b.classList.toggle('trait', P.etat === 'cherche');
+  h.innerHTML = `<div><b>${J.mode === 'deux' ? 'Erreurs de la partie' : 'Vos erreurs'}</b><small>${P.i + 1} sur ${P.L.length} : ${{ gaffe: 'une gaffe', faute: 'une faute', inexact: 'une imprécision' }[E.t]}</small></div><button class="bouton" id="quitter">Quitter</button>`;
+  b.innerHTML = `<i class="pastille${P.camp < 0 ? ' noire' : ''}"></i><div><b>${P.camp > 0 ? 'Blancs' : 'Noirs'}</b><small>${J.mode === 'deux' ? 'À corriger' : 'Vous'}</small></div><span class="resolus">${n} corrigée${n > 1 ? 's' : ''}</span>`;
 }
 
 /* ---------- Analyse : l'ordinateur note chaque position, puis juge chaque coup par les chances de gain perdues ---------- */
@@ -1140,7 +1371,7 @@ function phraseAnalyse() {
   const X = examen, j = jugement(vue), fini = X.notes.length > X.n;
   if (!fini && !j) return `Analyse en cours : ${Math.round(100 * X.notes.length / (X.n + 1))} %`;
   if (!vue) return 'Position de départ. Touchez la courbe ou les flèches pour avancer.';
-  if (vue === X.n && !X.lu) return erreurs().length ? 'Analyse terminée. « Erreur » montre les coups à revoir.' : 'Analyse terminée : aucune erreur notable.';
+  if (vue === X.n && !X.lu) return X.bilan ? X.bilan : erreurs().length ? 'Analyse terminée. « Rejouer » vous fait corriger vos erreurs.' : 'Analyse terminée : aucune erreur notable.';
   const c = `${(vue + 1) >> 1}${vue % 2 ? '.' : '…'} ${textes[vue - 1]}`;
   if (j.manque) return `${c} laisse passer un mat en ${j.manque} : ${j.dit}.`;
   return JUGES[j.k] ? `${c} : ${JUGES[j.k][1]}. Mieux valait ${j.dit}.` : `${c} : ${j.exact ? 'le meilleur coup' : j.k === 'top' ? 'très bon coup' : 'bon coup'}.`;
@@ -1279,6 +1510,7 @@ let anciens = null, vars = [];
 function peindre() {
   const C = lire6(J.teinte), st = racine.style;
   racine.classList.toggle('teint', !!C);
+  setTimeout(couleurs3);
   if (!C) { for (const k of [...vars, 'b3', 'b3a', 'b2', 'b2a', 'jeu3', 'jeu2']) st.removeProperty('--' + k); delete faits[2]; delete faits[3]; anciens = null; racine.classList.remove('attente'); return; }
   const A = accorder(C), b3 = sol(C), b2 = sol(C, true); vars = Object.keys(A);
   for (const k in A) if (st.getPropertyValue('--' + k) !== A[k]) st.setProperty('--' + k, A[k]);
@@ -1326,7 +1558,7 @@ function colorer(c) { const C = actuelles(); C[partie] = c; J.teinte = J.miennes
 function ouvrirPalette(v) {
   if (peint === v) return;
   arreter('panneau', v); if (v) { if (choisi >= 0) choisir(-1); fermerPromo(); }
-  bouger(() => { peint = v; q('.table').classList.toggle('peindre', v); if (v) { onglet(false); const c = tsl(actuelles()[partie]); main3 = c; panneauCouleurs(); scrollTo(0, 0); } });
+  bouger(() => { peint = v; q('.table').classList.toggle('peindre', v); if (libre) marquer(); if (v) { onglet(false); const c = tsl(actuelles()[partie]); main3 = c; panneauCouleurs(); scrollTo(0, 0); } });
   for (const b of document.querySelectorAll('.couleurs')) { b.setAttribute('aria-expanded', v); if (!v && b.offsetParent) b.focus({ preventScroll: true, focusVisible: false }); }
   if (v) { $('palette').focus({ preventScroll: true, focusVisible: false }); for (const x of ['plateau-ton.webp', 'plateau2d-ton.webp']) new Image().src = x; neutre(aplat ? 2 : 3, true).catch(() => {}); }
 }
@@ -1348,13 +1580,15 @@ for (const [i, id] of ['rT', 'rS', 'rL'].entries()) {
 q('.table').addEventListener('click', e => { if (peint && !e.target.closest('.plateau,.palette,header,button')) element(0); });
 
 /* ---------- Mémoire : la partie en cours est retrouvée à la prochaine visite, sur cet appareil ---------- */
-const CLE = 'echecs.v1', photo = () => prob ? { ...prob.garde, J: { ...J }, prob: [prob.s, prob.i] } : ({ v: 1, J: { ...J }, id: idPartie, abandon, examen: examen && examen.notes.length > examen.n ? { notes: examen.notes, coups: examen.coups } : null, coups: coups.slice(), retourne, temps: temps.map(t => t.map(Math.round)), reste: [0, 1].map(i => Math.round(lireReste(i))), chute });
+const CLE = 'echecs.v1', photo = () => prob ? { ...prob.garde, J: { ...J }, prob: prob.L ? ['e', prob.i, prob.L.map(x => x.e).join('')] : [prob.s, prob.i] } : ({ v: 1, J: { ...J }, id: idPartie, abandon, examen: examen && examen.notes.length > examen.n ? { notes: examen.notes, coups: examen.coups } : null, coups: coups.slice(), retourne, temps: temps.map(t => t.map(Math.round)), reste: [0, 1].map(i => Math.round(lireReste(i))), chute });
 function sauver() { try { localStorage.setItem(CLE, JSON.stringify(photo())); } catch {} }
 function demarrer(d, premier) {
   if (!d || d.v !== 1) try { d = JSON.parse(localStorage.getItem(CLE)); } catch { d = null; }
+  if (libre && !(d && d.J && d.J.vue && !d.J.plat)) sortir();
   figer(); arrets.clear(); chute = abandon = 0; prob = depart = examen = null; analyse = false; pos = new Position(); coups = []; textes = []; cles = [cle()]; fin = verdict();
   if (d && d.v === 1 && Array.isArray(d.coups)) {
     for (const k in J) if (d.J && typeof d.J[k] === typeof J[k]) J[k] = d.J[k];
+    if (d.J && d.J.niveaux !== 8) { J.niveau = ANCIENS[J.niveau] || 3; J.niveaux = 8; } if (!NIVEAUX[J.niveau]) J.niveau = 3;
     retourne = !!d.retourne; idPartie = d.id > 0 ? d.id : Date.now();
     for (const m of d.coups) { if (fin || !legaux.includes(m)) break; textes.push(notation(pos, m, legaux)); coups.push(m); pos.jouer(m); cles.push(cle()); fin = verdict(); }
   }
@@ -1365,18 +1599,22 @@ function demarrer(d, premier) {
   if (d && !fin && (d.abandon === 1 || d.abandon === -1)) { abandon = d.abandon; fin = verdict(); }
   const E = d && d.examen; if (fin && E && Array.isArray(E.notes) && Array.isArray(E.coups) && E.notes.length === coups.length + 1 && E.coups.length === E.notes.length) examen = { n: coups.length, notes: E.notes.map(Number), coups: E.coups, juges: [], lu: true };
   if (J.cadence && !fin && coups.length > 1) arrets.add('pause');       // partie retrouvée : les pendules attendent « Reprendre »
-  vue = coups.length; disposer(); rafraichir(false);
+  if (libre) V3.tourner(retourne); vue = coups.length; disposer(); rafraichir(false);
   if (!lire6(J.teinte)) J.teinte = ''; if (!premier) { if (J.teinte && !faits[aplat ? 2 : 3]) racine.classList.add('attente'); peindre(); }
   if (fin && fin.type === 'mat') renverser();
+  if (J.vue && !premier && !libre) retrouver();
   if (auTourDeLOrdi()) demander();
-  if (d && Array.isArray(d.prob) && PROBLEMES[d.prob[0]] && PROBLEMES[d.prob[0]][d.prob[1]]) ouvrirProbleme(d.prob[0], d.prob[1]);   // un problème était ouvert
+  if (d && Array.isArray(d.prob) && d.prob[0] === 'e' && examen) {
+    for (let k = 1; k < examen.notes.length; k++) juger(k); rejouer(Math.max(0, Math.min(erreurs().length - 1, +d.prob[1] || 0))); 
+    if (prob) { [...String(d.prob[2] || '')].forEach((e, i) => { if (prob.L[i] && /[0-3]/.test(e)) { prob.L[i].e = e; prob.L[i].compte = e !== '0'; } }); panneau(); }
+  } else if (d && Array.isArray(d.prob) && PROBLEMES[d.prob[0]] && PROBLEMES[d.prob[0]][d.prob[1]]) ouvrirProbleme(d.prob[0], d.prob[1]);   // un problème était ouvert
 }
 demarrer({ v: 1 }, true);
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(photo);
 if (hot && hot.ready) hot.ready(demarrer); else demarrer(hot && hot.data);
 for (const f of ['pieces2d.webp', 'ombres2d.webp', 'pieces.webp', 'ombres.webp']) new Image().src = f;   // les deux vues prêtes d'avance
-new ResizeObserver(() => { if (choisi >= 0 && !main) { const pc = objet(choisi); if (pc) lever(pc, .13); } serrer(); if (analyse) courbe(); }).observe(plateau);
+new ResizeObserver(() => { if (choisi >= 0 && !main) { const pc = objet(choisi); if (pc) lever(pc, .13); } if (libre) { cadrerToile(); suivre(); } serrer(); if (analyse) courbe(); }).observe(plateau);
 }
 </script>
 </body>

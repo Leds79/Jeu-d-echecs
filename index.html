@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeu d'échecs</title>
+<meta name="claude:search" content="Un jeu d'échecs complet à jouer dans la page : contre l'ordinateur, avec trois niveaux, ou à deux sur le même appareil, avec ou sans pendule (de 1 minute à 1 heure). On touche ou on glisse les pièces; les coups permis s'affichent, et la partie peut être annulée ou relue coup par coup. Deux vues au choix : 3D, avec des pièces tournées, ou 2D, avec des pièces en bas-relief. Les couleurs de la table, de l'échiquier et des pièces se choisissent : sept ambiances ou un réglage libre. Chess board, chess game.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600&family=Radio+Canada:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Table laquée rouge, échiquier de bois, feuille de partie en papier. Le soir : même table, lumière baissée. */
+:root{--laque:#96301f;--haut:#b0432c;--bas:#671a13;--encre:#fdf0d9;--encre2:#fff;--sur:#671a13;--doux:#f5d0b6;--voile:rgba(52,9,5,.32);--voile2:rgba(52,9,5,.5);--papier:#fbf1de;--plume:#33150f;--ligne:#e4caa9;--gris:#7d5747;--or:#ffd262;--acc:#96301f;--vif:#c23a22;--al:#ffd262;--surAl:#33150f;--om:30 3 0;--eclat:255 206 84;--coord:#dcb27a;
+ --jeu3:url(pieces.webp);--jeu2:url(pieces2d.webp);--pB:radial-gradient(circle at 34% 28%,#fffaf0,#ecd2a2 62%,#b98a50);--pN:radial-gradient(circle at 34% 28%,#8d7772,#2f201d 55%,#120a09)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--laque:#451410;--haut:#5a1f18;--bas:#230908;--sur:#230908;--encre:#f8e8ce;--doux:#dcac97;--voile:rgba(0,0,0,.34);--voile2:rgba(0,0,0,.55);--papier:#eadabf;--plume:#2b120d;--ligne:#cdb18e;--gris:#6d4a3b}}
+:root[data-theme=dark]{--laque:#451410;--haut:#5a1f18;--bas:#230908;--sur:#230908;--encre:#f8e8ce;--doux:#dcac97;--voile:rgba(0,0,0,.34);--voile2:rgba(0,0,0,.55);--papier:#eadabf;--plume:#2b120d;--ligne:#cdb18e;--gris:#6d4a3b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}html{overflow-x:clip}
+body{margin:0;background:var(--laque) radial-gradient(130% 110% at 0 0,var(--haut),var(--laque) 44%,var(--bas)) fixed;color:var(--encre);font:16px/1.35 "Radio Canada",system-ui,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,#etat{font-family:"Bodoni Moda","Bodoni 72",Didot,Georgia,serif;font-weight:600;line-height:1.08;margin:0}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vh{position:absolute;top:0;left:0;margin:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>try{const c=localStorage.getItem('echecs.css');if(c){document.documentElement.style.cssText+=c;document.documentElement.classList.add('teint','attente')}}catch{}</script>
+</head>
+<body>
+<style>
+.table{--asp:1.1318;--hc:11.0376%;--W:max(264px,min(100vw - 8px,(100dvh - 342px)*var(--asp),760px));--L:max(var(--W),min(100vw - 8px,480px));--u:calc(var(--W)/8.88);min-height:100%;display:grid;grid-template-columns:var(--L);justify-content:center;align-content:start;gap:10px;padding:12px 0 14px}
+.table.plat{--asp:1;--hc:11.2613%}
+header{display:flex;align-items:center;gap:8px;padding-inline:8px}
+h1{font-size:34px;flex:1}
+@media(max-width:392px){.minutee #etat{font-size:19px}h1{font-size:clamp(19px,24vw - 61px,34px)}}
+@media(max-width:345px){header{gap:5px}header .plein{padding-inline:9px}}
+.couleurs.large{display:none}
+.bouton{height:44px;padding-inline:16px;border-radius:7px;background:var(--voile);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background .15s}
+.bouton:hover:not(:disabled){background:var(--voile2)}
+.bouton.carre{width:44px;padding:0}
+.bouton.plein{background:var(--encre);color:var(--sur)}
+.bouton.plein:hover{background:var(--encre2)}
+@media(min-width:920px),(min-width:660px) and (max-height:540px){
+ .table{--W:max(288px,min(100vw - 440px,(100dvh - 178px)*var(--asp),1000px));grid-template-columns:var(--W) minmax(280px,350px);grid-template-rows:auto 1fr;align-content:center;column-gap:clamp(30px,4vw,60px);row-gap:18px;padding-block:20px}
+ .jeu{grid-row:1/3}
+ h1{font-size:46px}
+ header{padding:4px 0 0}
+}
+</style>
+<div class="table">
+<header>
+  <h1>Échecs</h1>
+  <button class="bouton carre couleurs" id="couleurs" aria-label="Couleurs" title="Couleurs" aria-expanded="false" aria-controls="palette"><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.1-.9 2.1-2 0-1.3-1-1.7-1-2.8 0-.9.7-1.6 1.7-1.6h2.2a3.5 3.5 0 0 0 3.5-3.6c0-4-3.8-7-8.5-7Z"/><path d="M7.4 12.3h.01M9 8.3h.01M13.3 7.2h.01" stroke-width="2.8"/></svg></button>
+  <button class="bouton carre" id="son" aria-pressed="true" aria-label="Son des pièces" title="Son des pièces"></button>
+  <button class="bouton plein" id="nouvelle">Nouvelle partie</button>
+</header>
+
+<style>
+.jeu{display:grid;gap:8px;align-content:center;justify-items:center}
+.camp{position:relative;z-index:1;justify-self:stretch;display:flex;align-items:center;gap:10px;height:40px;padding-inline:10px;color:var(--doux);transition:color .2s}
+.camp b{display:block;color:var(--encre);font-weight:600;line-height:1.15}
+.camp small{display:block;font-size:13px;line-height:1.2;white-space:nowrap}
+.pastille{width:18px;height:18px;border-radius:50%;flex:none;background:var(--pB);box-shadow:1px 2px 3px rgba(20,2,0,.45);transition:box-shadow .2s}
+.pastille.noire{background:var(--pN)}
+.trait .pastille{box-shadow:0 0 0 2.5px var(--bas),0 0 0 5px var(--or)}
+.prises{--m:27px;margin-left:auto;display:flex;align-items:center;height:40px;padding-right:calc(var(--m)*.3);filter:drop-shadow(3px 2px 2px rgba(25,3,0,.5))}
+.prises i{width:calc(var(--m)*1.2);height:calc(var(--m)*1.42);margin-inline:calc(var(--m)*-.345);flex:none;background:var(--jeu3) 0 0/600% 300%}
+.prises i.autre{margin-left:calc(var(--m)*-.16)}
+.avance{font-weight:600;color:var(--encre);font-variant-numeric:tabular-nums;min-width:1.6em;text-align:right}
+.avance:empty{display:none}
+.table.minutee .prises i{margin-inline:calc(var(--m)*-1*var(--k,.345))}
+.table.minutee .prises i.autre{margin-left:calc(var(--m)*(.15 - var(--k,.345)))}
+.pendule{display:flex;align-items:center;justify-content:center;flex:none;height:36px;min-width:80px;padding-inline:9px;border-radius:7px;background:var(--voile);color:var(--doux);font-weight:600;font-size:22px;line-height:1;font-variant-numeric:tabular-nums;transition:background .15s,color .15s}
+.pendule.marche{background:var(--encre);color:var(--sur)}
+.pendule.marche.presse,.pendule.tombe{background:var(--al);color:var(--surAl)}
+.pendule.marche.presse{animation:presse 1s ease-in-out infinite}
+@keyframes presse{50%{transform:scale(1.05)}}
+.arret{z-index:150;display:grid;place-content:center;justify-items:center;gap:14px;border-radius:inherit;background:rgb(var(--om)/.72);color:#fff;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.plateau>.arret.arret{pointer-events:auto}
+.arret b{font:600 32px/1.1 "Bodoni Moda","Bodoni 72",Didot,Georgia,serif}
+.arret button{height:50px;padding-inline:26px;border-radius:7px;background:#fff;color:#241512;font-weight:600;font-size:17px}
+.peindre .arret{display:none}
+
+.plateau{position:relative;width:var(--W);aspect-ratio:8.88/7.8463;background:linear-gradient(118deg,rgba(255,236,200,.17),rgba(255,236,200,0) 42%,rgba(24,6,0,.2)) 0 0/100% 100%,#4a2415 url(plateau.webp) 0 0/100% 100%;border-radius:calc(var(--u)*.035);box-shadow:calc(var(--u)*.05) calc(var(--u)*.07) calc(var(--u)*.1) rgb(var(--om)/.55),calc(var(--u)*.22) calc(var(--u)*.22) calc(var(--u)*.42) rgb(var(--om)/.5),calc(var(--u)*.4) calc(var(--u)*.5) calc(var(--u)*1.1) rgb(var(--om)/.34);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.plateau::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,238,205,.13),rgba(255,238,205,0) 45%,rgba(24,6,0,.17)),url(plateau2d.webp) 0 0/100% 100%;opacity:0;transition:opacity .28s}
+.teint .plateau{background-image:linear-gradient(118deg,rgba(255,240,215,.13),rgba(255,240,215,0) 42%,rgba(12,6,4,.2)),url(plateau-ton.webp),var(--b3),var(--b3a,none);background-size:100% 100%;background-blend-mode:normal,multiply,normal,normal}
+.teint .plateau::before{background-image:linear-gradient(135deg,rgba(255,242,220,.1),rgba(255,242,220,0) 45%,rgba(12,6,4,.17)),url(plateau2d-ton.webp),var(--b2),var(--b2a,none);background-size:100% 100%;background-blend-mode:normal,multiply,normal,normal}
+.plat .plateau{aspect-ratio:1}
+.plat .plateau::before{opacity:1}
+.plateau>div:not(.promo){position:absolute;inset:0;pointer-events:none}
+.coord{color:var(--coord);font-weight:500;font-size:max(10px,calc(var(--u)*.215));line-height:1}
+.coord span{position:absolute;transform:translate(-50%,-50%)}
+.marques i{position:absolute;width:11.2613%;height:var(--hc);transform:translate(-50%,-50%)}
+.marques .dernier{background:rgb(var(--eclat)/.36)}
+.marques .choisi{background:rgb(var(--eclat)/.62)}
+.marques .survol{box-shadow:inset 0 0 0 calc(var(--u)*.07) rgba(255,240,205,.95)}
+.marques .echec{background:radial-gradient(closest-side,rgba(226,22,10,.95),rgba(226,22,10,.62) 55%,rgba(226,22,10,0) 104%)}
+.marques .but::before{content:"";position:absolute;inset:35%;border-radius:50%;background:#fff3d9;box-shadow:0 1px 4px rgba(30,5,0,.75),0 0 0 1px rgba(60,20,5,.35)}
+.marques .prise::before{content:"";position:absolute;inset:2.5%;border-radius:50%;border:calc(var(--u)*.075) solid #fff3d9;box-shadow:0 1px 3px rgba(30,5,0,.6),inset 0 1px 3px rgba(30,5,0,.6)}
+.marques .curseur{box-shadow:inset 0 0 0 calc(var(--u)*.06) var(--or)}
+.ombres{opacity:.62;overflow:hidden}
+.p,.o{position:absolute;width:0;height:0}
+.p i,.o i{position:absolute;display:block;transition:transform .13s ease-out}
+.p i{width:calc(var(--u)*1.2);height:calc(var(--u)*1.42);left:calc(var(--u)*-.6);top:calc(var(--u)*-.97);background:var(--jeu3) 0 0/600% 300%;transform-origin:50% 68%}
+.o i{width:calc(var(--u)*2.5);height:calc(var(--u)*1.66);left:calc(var(--u)*-.55);top:calc(var(--u)*-.5);background:url(ombres.webp) 0 0/300% 300%}
+.p.couche i{width:calc(var(--u)*2.2);left:calc(var(--u)*-1.1);top:calc(var(--u)*-1);background-size:327.273% 300%}
+.o.couche i{width:calc(var(--u)*3);left:calc(var(--u)*-1.1);background-size:250% 300%}
+.plat .p i{width:var(--u);height:var(--u);left:calc(var(--u)*-.5);top:calc(var(--u)*-.522);background-image:var(--jeu2);background-size:600% 300%;transform-origin:50% 50%}
+.plat .o i{width:calc(var(--u)*1.5);height:calc(var(--u)*1.5);left:calc(var(--u)*-.75);top:calc(var(--u)*-.772);background-image:url(ombres2d.webp);background-size:300% 300%}
+.plat .prises i{width:calc(var(--m)*1.16);height:calc(var(--m)*1.16);margin-inline:calc(var(--m)*-.325);background-image:var(--jeu2)}
+.plat .prises i.autre{margin-left:calc(var(--m)*-.2)}
+.plat .promo button{aspect-ratio:1;background-image:var(--jeu2)}
+.tire i{transition:none}
+.attente .pieces,.attente .ombres,.attente .prises{opacity:0}
+.plateau>.cases.cases{pointer-events:auto;touch-action:none}
+.cases button{position:absolute;width:11.2613%;height:var(--hc);transform:translate(-50%,-50%);cursor:default;touch-action:none}
+.cases button:focus-visible{outline:none}
+.cases .mien{cursor:grab}
+.cases .cible{cursor:pointer}
+.cases.saisie,.cases.saisie button{cursor:grabbing}
+.promo{position:absolute;z-index:200;display:flex;padding:4px;border-radius:7px;background:var(--papier);box-shadow:0 6px 26px rgba(20,2,0,.6)}
+.promo[hidden]{display:none}
+.promo button{width:max(56px,calc(var(--u)*1.12));aspect-ratio:1.2/1.42;border-radius:5px;background:var(--jeu3) 0 0/600% 300%}
+.promo button:hover,.promo button:focus-visible{background-color:var(--ligne);outline-offset:-3px}
+@media(max-width:560px){.camp small span{display:none}.minutee .camp{gap:8px}.table.minutee .prises{--m:23px}.serre{--m:23px}.serre i{margin-inline:calc(var(--m)*-.4)}.serre i.autre{margin-left:calc(var(--m)*-.24)}.plat .serre i{margin-inline:calc(var(--m)*-.37)}.plat .serre i.autre{margin-left:calc(var(--m)*-.26)}}
+@media(min-width:920px),(min-width:660px) and (max-height:540px){.camp{height:44px;padding-inline:4px}.prises{--m:32px;height:44px}.jeu{gap:10px}.pendule{height:42px;min-width:112px;font-size:28px}}
+</style>
+<main class="jeu">
+  <section class="camp" id="campHaut" aria-label="Joueur en haut de l'échiquier"></section>
+  <div class="plateau" id="plateau">
+    <div class="coord" aria-hidden="true"></div>
+    <div class="marques"></div>
+    <div class="ombres"></div>
+    <div class="pieces"></div>
+    <div class="cases" role="group" aria-label="Échiquier. Flèches pour se déplacer, Entrée pour choisir une pièce puis sa case."></div>
+    <div class="promo" id="promo" role="group" aria-label="Promotion du pion" hidden></div>
+    <div class="arret" id="arret" hidden><b>Partie en pause</b><button id="reprendre">Reprendre</button></div>
+  </div>
+  <section class="camp" id="campBas" aria-label="Joueur en bas de l'échiquier"></section>
+</main>
+
+<style>
+.cote{position:relative;z-index:1;display:grid;gap:10px;align-content:start}
+.ligne{display:flex;align-items:center;gap:10px;padding-inline:10px 8px}
+#etat{flex:1;font-size:23px;min-height:1.1em;text-wrap:balance}
+#pause{height:36px;margin-block:-5px;padding-inline:12px}
+.outils{display:grid;grid-template-columns:1fr 48px 48px 1fr 104px;gap:8px;padding-inline:8px}
+.outils .bouton{padding-inline:8px}
+.bascule{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;height:44px;border-radius:7px;background:var(--voile)}
+.bascule button{border-radius:5px;font-weight:600;font-size:15px;color:var(--doux);transition:background .15s}
+.bascule button:hover{color:var(--encre)}
+.bascule [aria-pressed=true],.bascule [aria-pressed=true]:hover{background:var(--encre);color:var(--sur)}
+.bascule span{display:none}
+@media(max-width:560px){.outils{grid-template-columns:1fr 42px 42px 44px 92px;gap:6px}.outils .bouton{padding-inline:2px;gap:6px;font-size:14.5px}.outils .carre{width:auto}.outils svg{width:20px;height:20px}#retourner span{display:none}}
+.feuille{background:var(--papier);color:var(--plume);box-shadow:2px 3px 5px rgb(var(--om)/.4),8px 10px 26px rgb(var(--om)/.3);margin-inline:8px;border-radius:3px;height:46px;overflow-x:auto;scrollbar-width:none;display:flex;align-items:center}
+.feuille .tete{display:none}
+.feuille ol,.feuille li,.feuille button{flex:none}
+.feuille ol{list-style:none;margin:0;padding:0 12px;display:flex;gap:12px}
+.feuille li{display:flex;align-items:center;gap:2px;font-variant-numeric:tabular-nums}
+.feuille li>span{color:var(--gris);font-size:14px;margin-right:3px}
+.feuille button{height:44px;padding-inline:5px;font-weight:500;border-radius:3px;white-space:nowrap}
+.feuille button[aria-current]{box-shadow:inset 0 -4px 0 var(--vif);font-weight:600}
+.vide{margin:0;padding-inline:14px;color:var(--gris);white-space:nowrap;font-size:15px}
+.feuille :focus-visible{outline-color:var(--vif);outline-offset:-3px}
+@media(min-width:920px),(min-width:660px) and (max-height:540px){
+ .cote{grid-template-rows:auto minmax(0,1fr) auto;gap:16px;height:calc(var(--W)/var(--asp) + 38px)}
+ .ligne{padding:0;align-items:flex-end}#etat{font-size:32px;min-height:2.16em;display:flex;align-items:flex-end}#pause{height:44px;margin:0}
+ .outils{order:3;padding:0;grid-template-columns:1fr 44px 44px 1fr}
+ .bascule{grid-column:1/4}
+ .couleurs.large{display:inline-flex}header .couleurs{display:none}
+ .bascule span{display:inline}
+ .feuille{order:2;margin:0;height:auto;display:block;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ligne) transparent;padding-bottom:12px}
+ .feuille .tete{display:grid;position:sticky;top:0;background:var(--papier);font-weight:600;padding:12px 20px 8px;border-bottom:2px solid var(--plume)}
+ .feuille ol{display:block;padding:0 20px}
+ .feuille .tete,.feuille li{grid-template-columns:44px 1fr 1fr;gap:0}
+ .feuille li{display:grid;border-bottom:1px solid var(--ligne)}
+ .feuille li>span{margin:0}
+ .feuille button{height:36px;text-align:left;padding-inline:8px;margin-left:-8px;justify-self:start}
+ .vide{white-space:normal;padding:14px 20px}
+}
+</style>
+<aside class="cote">
+  <div class="ligne"><p id="etat" role="status">Aux Blancs de jouer</p><button class="bouton" id="pause" hidden>Pause</button></div>
+  <div class="outils">
+    <button class="bouton" id="annuler"></button>
+    <button class="bouton carre" id="avant" aria-label="Coup précédent"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button class="bouton carre" id="apres" aria-label="Coup suivant"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+    <button class="bouton" id="retourner" aria-label="Retourner l'échiquier" title="Retourner l'échiquier"><svg viewBox="0 0 24 24"><path d="M7 4v15m-4-4 4 4 4-4M17 20V5m-4 4 4-4 4 4"/></svg><span>Retourner</span></button>
+    <div class="bascule" role="group" aria-label="Vue de l'échiquier"><button id="v2" aria-pressed="false" aria-label="Vue 2D"><span>Vue </span>2D</button><button id="v3" aria-pressed="true" aria-label="Vue 3D"><span>Vue </span>3D</button></div>
+    <button class="bouton couleurs large" id="couleurs2" aria-expanded="false" aria-controls="palette"><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.4 0 2.1-.9 2.1-2 0-1.3-1-1.7-1-2.8 0-.9.7-1.6 1.7-1.6h2.2a3.5 3.5 0 0 0 3.5-3.6c0-4-3.8-7-8.5-7Z"/><path d="M7.4 12.3h.01M9 8.3h.01M13.3 7.2h.01" stroke-width="2.8"/></svg>Couleurs</button>
+  </div>
+  <section class="feuille" id="feuille" aria-label="Feuille de partie">
+    <div class="tete" aria-hidden="true"><span></span><span>Blancs</span><span>Noirs</span></div>
+    <p class="vide" id="vide">Les coups s'inscriront ici.</p>
+    <ol id="coups"></ol>
+  </section>
+</aside>
+
+<style>
+.palette{position:relative;z-index:2;display:none;background:var(--papier);color:var(--plume);border-radius:12px;padding:12px;gap:12px;align-content:start;box-shadow:0 -2px 10px rgb(var(--om)/.3),0 8px 30px rgb(var(--om)/.45)}
+.peindre .palette{display:grid}
+.palette h2{display:none;font-size:30px;flex:1}
+.palette :focus-visible{outline-color:var(--acc)}
+.ptete{display:flex;gap:10px;align-items:center}
+.onglets{flex:1;background:var(--ligne)}
+.onglets button,.onglets button:hover{color:var(--plume)}
+.onglets [aria-pressed=true],.onglets [aria-pressed=true]:hover{background:var(--acc);color:var(--papier)}
+#pFin{height:44px;padding-inline:14px;border-radius:7px;font-weight:600;font-size:15px;color:var(--acc)}
+#pFin:hover{background:var(--ligne)}
+.pages{display:grid}
+.pages>div{grid-area:1/1;align-content:start}
+.ambiances{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;align-content:stretch!important}
+.palette:not(.mesure) #pMes,.palette.mesure #pAmb{visibility:hidden}
+.ambiances button{display:grid;gap:6px;grid-template-rows:minmax(56px,1fr) auto;justify-items:stretch;font-size:13px;line-height:1.15;text-align:center;border-radius:8px}
+.ambiances svg{contain:size;width:100%;height:100%;stroke-width:0;border-radius:8px;display:block;box-shadow:0 1px 4px rgb(var(--om)/.45);transition:box-shadow .15s}
+.ambiances [aria-pressed=true]{font-weight:600}
+.ambiances [aria-pressed=true] svg{box-shadow:0 0 0 2.5px var(--papier),0 0 0 5px var(--acc)}
+#pMes{display:grid;gap:8px}
+.pots{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+.pots button{display:grid;justify-items:center;align-content:start;gap:6px;padding:7px 0 5px;border-radius:8px;font-size:13px;line-height:1.1;text-align:center;min-height:76px}
+.pots i{width:30px;height:30px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.22),inset 0 -5px 8px rgba(0,0,0,.18),inset 0 4px 5px rgba(255,255,255,.28)}
+.pots [aria-pressed=true]{background:var(--ligne);font-weight:600}
+#pNote{margin:0;font-size:14px;line-height:1.25;color:var(--gris);text-align:center;min-height:1.25em}
+#pNote.alerte{color:var(--plume);font-weight:600}
+.nuancier{display:grid;grid-template-columns:repeat(8,1fr);justify-items:center;gap:4px}
+.nuancier button{width:100%;height:40px;display:grid;place-items:center}
+.nuancier i{width:32px;height:32px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.nuancier [aria-pressed=true] i{box-shadow:inset 0 0 0 1px rgba(0,0,0,.25),0 0 0 2.5px var(--papier),0 0 0 5px var(--acc)}
+.reglettes{display:grid;gap:0}
+.reglettes label{display:grid;grid-template-columns:70px 1fr;align-items:center;font-size:14.5px;font-weight:500}
+.reglettes input{-webkit-appearance:none;appearance:none;width:100%;height:42px;margin:0;background:none;cursor:pointer;touch-action:pan-y;outline-offset:-4px;border-radius:8px}
+.reglettes input::-webkit-slider-runnable-track{height:16px;border-radius:8px;background:var(--g);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+.reglettes input::-moz-range-track{height:16px;border-radius:8px;background:var(--g);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+.reglettes input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-7px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.4)}
+.reglettes input::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.4)}
+.peindre .cases button{cursor:pointer}
+.peindre .marques{visibility:hidden}
+.peindre .cote{display:none}
+@media(max-width:919px){
+ .peindre header,.peindre .camp{display:none}
+ .table.peindre{--W:max(200px,min(100vw - 8px,(100dvh - 396px)*var(--asp),760px));grid-template-rows:auto 1fr;padding-bottom:0;height:auto}
+ .peindre .palette{align-self:end;border-radius:14px 14px 0 0;margin-inline:-4px;padding-bottom:14px}
+}
+@media(min-width:660px) and (max-height:540px){
+ .table.peindre{--W:max(250px,min(100vw - 440px,(100dvh - 24px)*var(--asp)));grid-template-rows:1fr;padding-block:8px}
+ .peindre .jeu{grid-row:1}
+ .peindre header,.peindre .camp{display:none}
+ .peindre .palette{align-self:start;border-radius:12px;margin:0;max-height:calc(100dvh - 16px);overflow:auto}
+}
+@media(min-width:920px) and (min-height:541px){
+ .palette{padding:18px 14px 16px;gap:14px;align-self:start}
+ .peindre .jeu{align-self:start;position:sticky;top:20px}
+ .palette h2{display:block}.onglets{display:none}.ambiances button{grid-template-rows:62px auto}
+ .pages{gap:16px}.pages>div{grid-area:auto;visibility:visible!important}
+ #pFin{background:var(--acc);color:var(--papier)}#pFin:hover{background:var(--plume)}
+ #pMes{border-top:1.5px solid var(--ligne);padding-top:14px}
+}
+</style>
+<section class="palette" id="palette" aria-label="Couleurs" tabindex="-1">
+  <div class="ptete">
+    <h2>Couleurs</h2>
+    <div class="bascule onglets" role="group" aria-label="Choix des couleurs"><button id="oAmb" aria-pressed="true">Ambiances</button><button id="oMes" aria-pressed="false">Sur mesure</button></div>
+    <button id="pFin">Terminé</button>
+  </div>
+  <div class="pages">
+    <div class="ambiances" id="pAmb" role="group" aria-label="Ambiances"></div>
+    <div id="pMes">
+      <div class="pots" id="pots" role="group" aria-label="Élément à colorer"></div>
+      <p id="pNote" role="status"></p>
+      <div class="nuancier" id="nuancier" role="group" aria-label="Couleurs proposées"></div>
+      <div class="reglettes">
+        <label>Teinte<input type="range" id="rT" min="0" max="359"></label>
+        <label>Intensité<input type="range" id="rS" min="0" max="100"></label>
+        <label>Clarté<input type="range" id="rL" min="0" max="100"></label>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
+
+<style>
+@media(min-width:660px) and (max-height:540px){.table{--W:max(250px,min(100vw - 440px,(100dvh - 118px)*var(--asp)));padding-block:8px;row-gap:6px}.jeu{gap:4px}.camp{height:34px}.prises{--m:23px;height:34px}.pendule{height:30px;min-width:76px;font-size:20px}.serre i{margin-inline:calc(var(--m)*-.41)}h1{font-size:28px}.outils{grid-template-columns:1fr 42px 42px 44px 92px;gap:6px}.outils .carre{width:auto}.bascule{grid-column:auto}.bascule span,#retourner span,.couleurs.large{display:none}header .couleurs{display:inline-flex}.cote{gap:8px;height:calc(var(--W)/var(--asp) + 24px)}#etat{font-size:22px;min-height:1.1em}#pause{height:34px;margin-block:-5px}}
+dialog{border:0;padding:0;margin:auto;width:min(420px,100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;background:var(--papier);color:var(--plume);border-radius:6px;box-shadow:0 20px 70px rgba(15,1,0,.65)}
+dialog::backdrop{background:rgba(28,4,2,.62)}
+.fiche{padding:22px 20px 20px;display:grid;gap:18px}
+.fiche h2{font-size:32px}
+fieldset{border:0;margin:0;padding:0}
+legend{padding:0 0 7px;font-weight:600}
+.choix{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.choix label{position:relative;display:grid;cursor:pointer}
+.choix input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.choix span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px 8px;border:1.5px solid var(--ligne);border-radius:6px;line-height:1.2;font-size:15px}
+.choix input:checked+span{background:var(--acc);border-color:var(--acc);color:var(--papier);font-weight:600}
+.choix input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.coche{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.coche input{width:24px;height:24px;margin:0;accent-color:var(--acc);flex:none}
+.cadences{grid-auto-flow:row;grid-template-columns:auto repeat(4,minmax(0,1fr));align-items:center}
+.cadences b{font-weight:500;font-size:14.5px;padding-right:3px}
+.cadences span{min-height:44px;padding:4px 2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cadences .sans{grid-column:1/-1}
+@media(max-width:392px){.fiche{padding:18px 16px 16px;gap:15px}.fin.fin{margin:0 -16px -16px;padding:10px 16px 16px}.cadences{gap:5px}.cadences b{font-size:13.5px}.cadences span{font-size:14px}}
+#ditTemps{margin:8px 0 0;font-size:14.5px;line-height:1.25;color:var(--gris)}
+.fin{display:grid;grid-template-columns:auto 1fr;gap:8px;position:sticky;bottom:0;margin:0 -20px -20px;padding:10px 20px 20px;background:var(--papier)}
+.fin button{height:50px;border-radius:7px;font-weight:600;padding-inline:18px}
+.fin .oui{background:var(--acc);color:var(--papier)}
+.fin .non{color:var(--gris)}
+[hidden]{display:none!important}
+</style>
+<dialog id="reglages" aria-labelledby="rTitre">
+  <div class="fiche">
+    <h2 id="rTitre">Nouvelle partie</h2>
+    <fieldset><legend>Adversaire</legend><div class="choix">
+      <label><input type="radio" name="mode" id="mOrdi" value="ordi"><span>L'ordinateur</span></label>
+      <label><input type="radio" name="mode" id="mDeux" value="deux"><span>À deux, sur cet appareil</span></label>
+    </div></fieldset>
+    <fieldset id="fNiveau"><legend>Niveau</legend><div class="choix">
+      <label><input type="radio" name="niveau" id="n1" value="1"><span>Facile</span></label>
+      <label><input type="radio" name="niveau" id="n2" value="2"><span>Moyen</span></label>
+      <label><input type="radio" name="niveau" id="n3" value="3"><span>Difficile</span></label>
+    </div></fieldset>
+    <fieldset id="fCamp"><legend>Vos pièces</legend><div class="choix">
+      <label><input type="radio" name="camp" id="cB" value="1"><span>Blancs</span></label>
+      <label><input type="radio" name="camp" id="cN" value="-1"><span>Noirs</span></label>
+      <label><input type="radio" name="camp" id="cH" value="0"><span>Au hasard</span></label>
+    </div></fieldset>
+    <fieldset id="fTemps"><legend>Temps</legend><div class="choix cadences">
+      <label class="sans"><input type="radio" name="cadence" id="k0" value=""><span>Sans limite</span></label>
+      <b>Bullet</b><label><input type="radio" name="cadence" id="k1p0" value="1+0"><span>1 min</span></label><label><input type="radio" name="cadence" id="k1p1" value="1+1"><span>1 + 1</span></label><label><input type="radio" name="cadence" id="k2p0" value="2+0"><span>2 min</span></label><label><input type="radio" name="cadence" id="k2p1" value="2+1"><span>2 + 1</span></label>
+      <b>Blitz</b><label><input type="radio" name="cadence" id="k3p0" value="3+0"><span>3 min</span></label><label><input type="radio" name="cadence" id="k3p2" value="3+2"><span>3 + 2</span></label><label><input type="radio" name="cadence" id="k5p0" value="5+0"><span>5 min</span></label><label><input type="radio" name="cadence" id="k5p3" value="5+3"><span>5 + 3</span></label>
+      <b>Rapide</b><label><input type="radio" name="cadence" id="k10p0" value="10+0"><span>10 min</span></label><label><input type="radio" name="cadence" id="k10p5" value="10+5"><span>10 + 5</span></label><label><input type="radio" name="cadence" id="k15p0" value="15+0"><span>15 min</span></label><label><input type="radio" name="cadence" id="k15p10" value="15+10"><span>15 + 10</span></label>
+      <b>Classique</b><label><input type="radio" name="cadence" id="k30p0" value="30+0"><span>30 min</span></label><label><input type="radio" name="cadence" id="k30p20" value="30+20"><span>30 + 20</span></label><label><input type="radio" name="cadence" id="k60p0" value="60+0"><span>1 h</span></label><label><input type="radio" name="cadence" id="k60p30" value="60+30"><span>60 + 30</span></label>
+    </div><p id="ditTemps"></p></fieldset>
+    <label class="coche" id="fTourner"><input type="checkbox" id="tourner">Retourner l'échiquier après chaque coup</label>
+    <div class="fin"><button type="button" class="non" id="fermer">Fermer</button><button type="button" class="oui" id="commencer">Commencer</button></div>
+  </div>
+</dialog>
+<p class="vh" id="annonce" aria-live="polite"></p>
+
+<script src="moteur.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), q = s => document.querySelector(s);
+const { Position, notation, nom } = Echecs;
+const dep = m => m & 127, arr = m => m >> 7 & 127, promo = m => m >> 14 & 7;
+
+/* ---------- État ---------- */
+const J = { mode: 'ordi', niveau: 2, choixCamp: 1, camp: 1, tourner: false, son: true, plat: false, teinte: '', miennes: '', cadence: '' };   // teinte : six couleurs, ou rien pour celles d'origine
+let coups = [], textes = [], cles = [], pos = new Position(), legaux = [], fin = null;
+let vue = 0, retourne = false, choisi = -1, survol = -1, curseur = 20, clavier = false, demande = 0, attente = null;
+const cle = () => pos.h1 + ':' + pos.h2;
+const auTourDeLOrdi = () => J.mode === 'ordi' && !fin && pos.trait !== J.camp;
+const jouable = () => !fin && !arrets.size && vue === coups.length && !auTourDeLOrdi();
+const ciblesDe = c => legaux.filter(m => dep(m) === c);
+
+function verdict() {
+  legaux = pos.legaux();
+  if (chute) { const g = peutMater(-chute); return { type: g ? 'temps' : 'tempsNul', gagne: g ? -chute : 0 }; }
+  if (!legaux.length) return pos.enEchec() ? { type: 'mat', gagne: -pos.trait } : { type: 'pat' };
+  if (pos.materielInsuffisant()) return { type: 'materiel' };
+  if (cles.filter(k => k === cle()).length >= 3) return { type: 'repetition' };
+  if (pos.cinq >= 100) return { type: 'cinquante' };
+  return null;
+}
+
+/* ---------- Pendules. Elles partent après le premier coup de chaque camp ; indice 0 : Blancs, 1 : Noirs ---------- */
+let reste = [0, 0], temps = [[0, 0]], depuis = 0, chute = 0, battement = 0, averti = [false, false];
+const arrets = new Set(), rang = s => s > 0 ? 0 : 1, cadence = () => { const [m, p] = J.cadence.split('+').map(Number); return { base: m * 60000, plus: (p || 0) * 1000 }; };
+const enMarche = () => !!J.cadence && !fin && coups.length > 1 && !arrets.size;
+const lireReste = i => Math.max(0, reste[i] - (depuis && i === rang(pos.trait) ? performance.now() - depuis : 0));
+// À la chute du drapeau, la partie est nulle si l'adversaire n'a plus de quoi mater, même avec de l'aide
+function peutMater(s) {
+  const moi = [], lui = []; let clair = 0, fonce = 0;
+  for (let c = 0; c < 120; c++) { const x = c & 0x88 ? 0 : pos.t[c], a = Math.abs(x); if (!a || a === 6) continue; (x * s > 0 ? moi : lui).push(a); if (a === 3) ((c >> 4) + c) & 1 ? clair++ : fonce++; }
+  if (moi.some(a => a === 1 || a > 3)) return true;
+  if (moi.includes(2)) return moi.length > 1 || lui.some(a => a < 5);
+  return moi.length > 0 && ((clair > 0 && fonce > 0) || lui.some(a => a < 3));
+}
+function chiffres(ms) {
+  if (ms < 20000) { const d = Math.ceil(ms / 100); return `0:${String(d / 10 | 0).padStart(2, '0')},${d % 10}`; }
+  const t = Math.ceil(ms / 1000), h = t / 3600 | 0, m = (t / 60 | 0) % 60, x = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
+}
+function figer() { if (depuis) { const i = rang(pos.trait); reste[i] = lireReste(i); depuis = 0; } clearTimeout(battement); }
+function lancer() { figer(); if (enMarche()) { depuis = performance.now(); battre(); } else montrer(); }
+function battre() {
+  const i = rang(pos.trait), r = lireReste(i); if (!r) return tomber(pos.trait);
+  montrer();
+  if (r < 10000 && !averti[i]) { averti[i] = true; if (J.mode === 'deux' || pos.trait === J.camp) { toc(0, .5, 2.4); toc(130, .5, 2.4); } }
+  battement = setTimeout(battre, r > 20100 ? r % 1000 + 6 : 80);
+}
+function montrer() {
+  if (!J.cadence) return;
+  const passe = fin && vue < coups.length ? temps[vue] : null;        // partie finie : la relecture montre les temps d'alors
+  for (const [id, s] of [['tB', 1], ['tN', -1]]) {
+    const e = $(id); if (!e) continue; const i = rang(s), r = passe ? passe[i] : lireReste(i), x = chiffres(r); if (e.textContent !== x) e.textContent = x;
+    e.classList.toggle('marche', depuis > 0 && pos.trait === s); e.classList.toggle('presse', r < 20000); e.classList.toggle('tombe', chute === s && !passe);
+  }
+}
+function tomber(s) {
+  figer(); reste[rang(s)] = 0; chute = s; temps[coups.length] = reste.slice(); demande++; attente = null; main = null; cases.classList.remove('saisie'); fermerPromo(); choisi = survol = -1; vue = coups.length;
+  fin = verdict(); rafraichir(true); montrer(); toc(0, 1, .62); toc(170, .8, .5); sauver();
+}
+// Suspendre la partie : pause demandée, page quittée, panneau des couleurs ou dialogue ouvert
+function arreter(cause, oui) {
+  if (!J.cadence) return arrets.clear();
+  if (oui) { figer(); arrets.add(cause); demande++; attente = null; if (main) { const pc = objet(main.c); main = null; cases.classList.remove('saisie'); if (pc) placer(pc, pc.c, true); } fermerPromo(); survol = -1; if (choisi >= 0) choisir(-1); }
+  else arrets.delete(cause);
+  lancer(); panneau(); if (!arrets.size && auTourDeLOrdi() && !attente) demander();
+}
+
+/* ---------- Géométrie. Une case mesure 1 en largeur. En 3D, vue à 60 degrés : sa hauteur est 0,866. En 2D, vue de dessus : 1 ---------- */
+const BORD = .44, LARG = 8.88;
+let SIN, HAUT;
+function geometrie() { SIN = J.plat ? 1 : Math.sin(Math.PI / 3); HAUT = J.plat ? LARG : 7.8463; q('.table').classList.toggle('plat', J.plat); }
+geometrie();
+const TAILLE = [0, .89, 1.17, 1.31, 1.01, 1.51, 1.82];            // hauteur des pièces, en cases
+const plateau = $('plateau'), [, marques, ombres, pieces, cases] = plateau.children;
+const unite = () => plateau.clientWidth / LARG;
+const lieu = c => {
+  let f = c & 7, r = 7 - (c >> 4);
+  if (retourne) { f = 7 - f; r = 7 - r; }
+  return [(BORD + f + .5) / LARG, (BORD + r + .5) * SIN / HAUT, r];
+};
+const pct = ([x, y]) => `left:${x * 100}%;top:${y * 100}%`;
+
+/* ---------- Pièces à l'écran ---------- */
+const calme = matchMedia('(prefers-reduced-motion:reduce)');
+let dom = [];
+// Pièce soulevée : la pièce, puis son ombre qui s'éloigne dans le sens de la lumière
+const soulever = (l, u) => J.plat ? [`translateY(${-.35 * l * u}px) scale(${1 + .5 * l})`, `translate(${.9 * l * u}px,${.8 * l * u}px) scale(${1 + .5 * l})`]
+  : [`translateY(${-l * u}px)`, `translate(${1.48 * l * u}px,${.705 * l * u}px)`];
+function habiller(pc, couche) {
+  const a = Math.abs(pc.p) - 1;
+  pc.el.className = 'p' + (couche ? ' couche' : ''); pc.om.className = 'o' + (couche ? ' couche' : '');
+  pc.im.style.backgroundPosition = couche ? `${pc.p > 0 ? 0 : J.plat ? 20 : 44}% 100%` : `${a * 20}% ${pc.p > 0 ? 0 : 50}%`;
+  pc.oi.style.backgroundPosition = couche ? '0 100%' : `${a % 3 * 50}% ${(a / 3 | 0) * 50}%`;
+  pc.couche = !!couche;
+}
+function creer(p) {
+  const pc = { p, c: -1, dx: 0, dy: 0, leve: 0 };
+  for (const [a, b, couche, cl] of [['el', 'im', pieces, 'p'], ['om', 'oi', ombres, 'o']]) {
+    pc[a] = document.createElement('div'); pc[b] = document.createElement('i'); pc[a].className = cl; pc[a].append(pc[b]); couche.append(pc[a]);
+  }
+  habiller(pc); dom.push(pc); return pc;
+}
+function oter(pc, delai) {
+  dom = dom.filter(x => x !== pc);
+  const f = () => { pc.el.remove(); pc.om.remove(); };
+  if (!delai || calme.matches) return f();
+  for (const e of [pc.el, pc.om]) e.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 110, delay: Math.max(0, delai - 110), fill: 'forwards' });
+  setTimeout(f, delai + 20);
+}
+function lever(pc, l) {
+  pc.leve = l; const [a, b] = soulever(l, unite());
+  pc.im.style.transform = l ? a : ''; pc.oi.style.transform = l ? b : '';
+}
+function placer(pc, c, anime) {
+  const n = lieu(c), v = pc.xy, u = unite(), W = plateau.clientWidth, H = plateau.clientHeight;
+  for (const e of [pc.el, pc.om]) { e.getAnimations().forEach(a => a.cancel()); e.style.cssText = pct(n); e.classList.remove('tire'); }
+  pc.el.style.zIndex = 10 + n[2];
+  const dx = v ? (v[0] - n[0]) * W + pc.dx : 0, dy = v ? (v[1] - n[1]) * H + pc.dy : 0, leve = pc.leve;
+  pc.c = c; pc.xy = n; pc.dx = pc.dy = 0; lever(pc, 0);
+  if (!v || !anime || calme.matches || (Math.abs(dx) + Math.abs(dy) < 1 && !leve)) return 0;
+  const d = Math.hypot(dx, dy / SIN) / u, tire = leve > .2, ms = tire ? 130 : Math.min(470, 235 + 30 * d), o = { duration: ms, easing: 'cubic-bezier(.35,.05,.25,1)' };
+  pc.el.style.zIndex = 90;
+  const g = [{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }];
+  pc.el.animate(g, o).onfinish = () => pc.el.style.zIndex = 10 + lieu(pc.c)[2]; pc.om.animate(g, o);
+  const [a0, b0] = soulever(leve, u), [a1, b1] = soulever(Math.min(.42, .2 + d * .035), u);
+  for (const [e, x, y] of [[pc.im, a0, a1], [pc.oi, b0, b1]])
+    e.animate(tire ? [{ transform: x }, { transform: 'none' }] : [{ transform: x }, { transform: y, offset: .45 }, { transform: 'none' }], { duration: ms, easing: 'ease-in-out' });
+  return ms;
+}
+// Rapproche les pièces à l'écran de l'échiquier voulu : tout changement (coup, annulation, relecture) devient un déplacement
+function dessiner(t, m, anime) {
+  const libres = new Set(dom), manque = [];
+  let ms = 0;
+  if (m && promo(m)) { const pc = dom.find(x => x.c === dep(m) && Math.abs(x.p) === 1); if (pc && t[arr(m)]) { pc.p = t[arr(m)]; pc.mue = true; } }
+  for (let c = 0; c < 120; c++) {
+    if (c & 0x88 || !t[c]) continue;
+    const pc = dom.find(x => libres.has(x) && x.c === c && x.p === t[c]);
+    if (pc) { libres.delete(pc); placer(pc, c, anime); } else manque.push(c);
+  }
+  for (const c of manque) {
+    let mieux = null, dm = 1e9;
+    for (const x of libres) if (x.p === t[c]) { const d = m && x.c === dep(m) && c === arr(m) ? -1 : Math.hypot((x.c & 7) - (c & 7), (x.c >> 4) - (c >> 4)); if (d < dm) { dm = d; mieux = x; } }
+    if (mieux) { libres.delete(mieux); ms = Math.max(ms, placer(mieux, c, anime)); }
+    else { const pc = creer(t[c]); placer(pc, c); if (anime && !calme.matches) for (const e of [pc.el, pc.om]) e.animate([{ opacity: 0 }, { opacity: 1 }], 200); }
+  }
+  for (const x of libres) oter(x, ms);
+  for (const x of dom) if (x.mue) { x.mue = false; setTimeout(() => habiller(x), ms * .8); }
+  return ms;
+}
+
+/* ---------- Affichage ---------- */
+const NOMS = ['', 'pion', 'cavalier', 'fou', 'tour', 'dame', 'roi'];
+const boutons = {};
+for (let c = 0; c < 120; c++) if (!(c & 0x88)) { const b = document.createElement('button'); b.dataset.c = c; b.tabIndex = -1; cases.append(boutons[c] = b); }
+
+function positionA(n) { if (n === coups.length) return pos; const p = new Position(); for (let i = 0; i < n; i++) p.jouer(coups[i]); return p; }
+
+function marquer(p = positionA(vue)) {
+  const L = [], m = coups[vue - 1];
+  if (vue) L.push([dep(m), 'dernier'], [arr(m), 'dernier']);
+  if (p.enEchec()) L.push([p.rois[p.trait > 0 ? 0 : 1], 'echec']);
+  if (choisi >= 0) {
+    L.push([choisi, 'choisi']);
+    for (const c of new Set(ciblesDe(choisi).map(arr))) L.push([c, pos.t[c] || (c === pos.ep && Math.abs(pos.t[choisi]) === 1) ? 'prise' : 'but']);
+  }
+  if (survol >= 0) L.push([survol, 'survol']);
+  if (clavier) L.push([curseur, 'curseur']);
+  marques.innerHTML = L.map(([c, k]) => `<i class="${k}" style="${pct(lieu(c))}"></i>`).join('');
+  const joue = jouable(), but = new Set(choisi >= 0 ? ciblesDe(choisi).map(arr) : []);
+  for (const c in boutons) {
+    const x = p.t[c], b = boutons[c], a = Math.abs(x);
+    b.className = joue && x * p.trait > 0 ? 'mien' : but.has(+c) ? 'cible' : '';
+    b.setAttribute('aria-label', nom(+c) + (x ? `, ${NOMS[a]} ${a > 3 && a < 6 ? (x > 0 ? 'blanche' : 'noire') : (x > 0 ? 'blanc' : 'noir')}` : ', vide') + (but.has(+c) ? ', coup permis' : ''));
+  }
+}
+
+const VALEUR = [0, 1, 3, 3, 5, 9, 0];
+function camps(p) {
+  let bilan = 0; for (let c = 0; c < 120; c++) if (!(c & 0x88)) bilan += Math.sign(p.t[c]) * VALEUR[Math.abs(p.t[c])];
+  const prises = []; for (let i = 0; i < vue; i++) prises.push(p.pile[i * 7 + 1]);
+  const niveau = ['', 'facile', 'moyen', 'difficile'][J.niveau];
+  const court = J.cadence && plateau.clientWidth < 480;
+  for (const [id, s] of [['campHaut', retourne ? 1 : -1], ['campBas', retourne ? -1 : 1]]) {
+    const pris = prises.filter(x => x * s < 0).map(Math.abs).sort((a, b) => b - a);   // pièces adverses prises par ce camp
+    const e = $(id), av = s * bilan;
+    e.classList.toggle('trait', !fin && p.trait === s);
+    e.innerHTML = `<i class="pastille${s < 0 ? ' noire' : ''}"></i><div><b>${s > 0 ? 'Blancs' : 'Noirs'}</b><small>${J.mode === 'deux' ? (court ? (s > 0 ? 'Joueur 1' : 'Joueur 2') : s > 0 ? 'Premier joueur' : 'Second joueur') : s === J.camp ? 'Vous' : 'Ordinateur' + (court ? '' : ', <span>niveau </span>' + niveau)}</small></div>` +
+      `<span class="prises${pris.length > 8 ? ' serre' : ''}" role="img" aria-label="${pris.length ? 'Pièces prises : ' + pris.map(a => NOMS[a]).join(', ') : 'Aucune prise'}">${pris.map((a, i) => `<i${i && pris[i - 1] !== a ? ' class="autre"' : ''} style="background-position:${(a - 1) * 20}% ${s < 0 ? 0 : 50}%"></i>`).join('')}</span><span class="avance">${av > 0 ? '+' + av : ''}</span>` + (J.cadence ? `<span class="pendule" id="${s > 0 ? 'tB' : 'tN'}" role="timer" aria-label="Temps des ${s > 0 ? 'Blancs' : 'Noirs'}"></span>` : '');
+  }
+  q('.table').classList.toggle('minutee', !!J.cadence); montrer(); serrer();
+}
+// Avec pendule, les pièces prises se serrent selon la place qui reste entre le nom et le temps
+function serrer() {
+  if (J.cadence) for (const P of document.querySelectorAll('.prises')) {
+    const n = P.children.length, e = P.parentNode, c = getComputedStyle(e), m = parseFloat(getComputedStyle(P).getPropertyValue('--m')); if (!n || !e.clientWidth) continue;
+    let libre = e.clientWidth - parseFloat(c.paddingLeft) * 2; for (const x of e.children) if (x !== P && x.offsetWidth) libre -= x.offsetWidth + parseFloat(c.columnGap);
+    P.style.setProperty('--k', Math.max(.345, .6 - (libre - 1.8 * m) / n / 2 / m).toFixed(3));
+  }
+}
+
+function phrase() {
+  const ordi = J.mode === 'ordi', vainqueur = () => ordi ? (fin.gagne === J.camp ? 'Vous gagnez!' : "L'ordinateur gagne.") : `Les ${fin.gagne > 0 ? 'Blancs' : 'Noirs'} gagnent.`;
+  if (vue < coups.length) return vue ? `Après ${(vue + 1) >> 1}${vue % 2 ? '.' : '…'} ${textes[vue - 1]}` : 'Position de départ';
+  if (fin) return {
+    mat: () => 'Échec et mat. ' + vainqueur(), temps: () => 'Temps écoulé. ' + vainqueur(), tempsNul: () => 'Temps écoulé, mais le mat n\'est plus possible : partie nulle.',
+    pat: () => 'Pat. La partie est nulle.', materiel: () => 'Partie nulle : plus assez de pièces pour mater.',
+    repetition: () => 'Partie nulle : position répétée trois fois.', cinquante: () => 'Partie nulle : cinquante coups sans prise ni poussée de pion.'
+  }[fin.type]();
+  if (arrets.has('pause')) return 'Partie en pause';
+  const e = pos.enEchec() ? 'Échec! ' : '';
+  return e + (ordi ? (pos.trait === J.camp ? 'À vous de jouer' : "L'ordinateur réfléchit") : `Aux ${pos.trait > 0 ? 'Blancs' : 'Noirs'} de jouer`);
+}
+
+const ICONE = {
+  annuler: '<svg viewBox="0 0 24 24"><path d="M8.5 13.5 4 9l4.5-4.5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+  reprendre: '<svg viewBox="0 0 24 24"><path d="m5 5 7 7-7 7m8-14 7 7-7 7"/></svg>',
+  son: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>',
+  muet: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5m0-5-5 5"/></svg>'
+};
+function panneau() {
+  const p = positionA(vue), direct = vue === coups.length;
+  camps(p); $('etat').textContent = phrase();
+  $('annuler').innerHTML = direct ? ICONE.annuler + 'Annuler' : ICONE.reprendre + 'Revenir';
+  $('annuler').disabled = direct && !coups.length;
+  $('avant').disabled = !vue; $('apres').disabled = direct;
+  $('son').innerHTML = J.son ? ICONE.son : ICONE.muet; $('son').setAttribute('aria-pressed', J.son);
+  $('vide').hidden = !!coups.length;
+  const arret = arrets.has('pause'); $('arret').hidden = !arret; $('pause').hidden = !J.cadence || !!fin || coups.length < 2; $('pause').textContent = arret ? 'Reprendre' : 'Pause';
+  $('v2').setAttribute('aria-pressed', J.plat); $('v3').setAttribute('aria-pressed', !J.plat);
+  let h = '';
+  for (let i = 0; i < textes.length; i += 2) h += `<li><span>${i / 2 + 1}.</span>` + [i, i + 1].filter(k => k < textes.length).map(k => `<button data-n="${k + 1}"${vue === k + 1 ? ' aria-current="true"' : ''}>${textes[k]}</button>`).join('') + '</li>';
+  $('coups').innerHTML = h;
+  const f = $('feuille'), b = f.querySelector('[aria-current]');
+  if (b) { const a = b.getBoundingClientRect(), z = f.getBoundingClientRect(); f.scrollLeft += a.left - z.left - z.width * .55; f.scrollTop += a.top - z.top - z.height * .6; } else f.scrollLeft = f.scrollTop = 0;
+}
+function coordonnees() {
+  let h = '';
+  for (let i = 0; i < 8; i++) {
+    const f = retourne ? 7 - i : i, r = retourne ? i : 7 - i;
+    h += `<span style="${pct([(BORD + i + .5) / LARG, (BORD + 8.235) * SIN / HAUT])}">${'abcdefgh'[f]}</span><span style="${pct([.205 / LARG, (BORD + i + .5) * SIN / HAUT])}">${r + 1}</span>`;
+  }
+  plateau.children[0].innerHTML = h;
+  for (const c in boutons) boutons[c].style.cssText = pct(lieu(+c));
+}
+function rafraichir(anime, m) {
+  const p = positionA(vue), ms = dessiner(p.t, m, anime);
+  for (const x of dom) if (x.couche && !(fin && fin.type === 'mat' && vue === coups.length)) habiller(x);
+  marquer(p); panneau(); return ms;
+}
+
+/* ---------- Son : bois sur bois ---------- */
+let ac = null;
+function eveiller() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume().catch(() => {}); } catch { ac = null; } }
+function toc(delai = 0, force = 1, ton = 1) {
+  if (!J.son || !ac || ac.state !== 'running') return;
+  const t = ac.currentTime + delai / 1000, s = ac.createGain(); s.gain.value = .5 * force; s.connect(ac.destination);
+  for (const [f, g, d] of [[205 * ton, .9, .085], [468 * ton, .42, .05], [1130 * ton, .16, .022]]) {
+    const o = ac.createOscillator(), v = ac.createGain(); o.frequency.setValueAtTime(f * 1.12, t); o.frequency.exponentialRampToValueAtTime(f, t + .02);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + .0015); v.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(v).connect(s); o.start(t); o.stop(t + d + .02);
+  }
+  const n = ac.createBuffer(1, ac.sampleRate * .02, ac.sampleRate), x = n.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / x.length) ** 4;
+  const b = ac.createBufferSource(), k = ac.createBiquadFilter(); b.buffer = n; k.type = 'bandpass'; k.frequency.value = 2300 * ton; k.Q.value = .8; b.connect(k).connect(s); b.start(t);
+}
+
+/* ---------- Déroulement ---------- */
+function appliquer(m) {
+  const prise = pos.t[arr(m)] || m >> 17 & 2, qui = pos.trait > 0 ? 'Blancs' : 'Noirs';
+  const i = rang(pos.trait), court = depuis > 0; figer(); if (court && !reste[i]) return tomber(pos.trait); if (court) reste[i] += cadence().plus; if (reste[i] > 15000) averti[i] = false;
+  textes.push(notation(pos, m, legaux)); coups.push(m); pos.jouer(m); cles.push(cle()); temps.push(reste.slice());
+  vue = coups.length; choisi = survol = -1; fin = verdict();
+  const ms = rafraichir(true, m); lancer();
+  toc(ms * .93); if (prise) toc(ms * .93 + 62, .6, 1.25); if (m >> 17 & 4) toc(ms * .93 + 90, .8, .92);
+  $('annonce').textContent = `${qui} : ${textes[vue - 1]}`;
+  sauver();
+  if (fin && fin.type === 'mat') setTimeout(renverser, ms + 380);
+  else if (auTourDeLOrdi()) demander();
+  else if (J.mode === 'deux' && J.tourner && !fin) setTimeout(() => { if (vue === coups.length) orienter(pos.trait < 0); }, ms + 320);
+}
+function renverser() {                                            // le roi maté se couche
+  if (!fin || fin.type !== 'mat' || vue !== coups.length) return;
+  const pc = dom.find(x => x.p === -6 * fin.gagne); if (!pc || pc.couche) return;
+  if (calme.matches) return habiller(pc, true);
+  pc.im.animate([{ transform: 'none' }, { transform: 'rotate(-5deg)', offset: .3 }, { transform: `rotate(${J.plat ? 80 : 66}deg)` }], { duration: 430, easing: 'cubic-bezier(.5,0,.9,.6)' }).onfinish = () => {
+    if (!fin || !dom.includes(pc)) return;
+    habiller(pc, true); toc(0, .9, .8); toc(110, .45, .9);
+    pc.im.animate([{ transform: 'rotate(-7deg)' }, { transform: 'rotate(2deg)' }, { transform: 'none' }], { duration: 230, easing: 'ease-out' });
+  };
+}
+function orienter(v) {
+  if (retourne === v) return;
+  const f = () => { retourne = v; choisi = -1; coordonnees(); rafraichir(false); sauver(); };
+  if (calme.matches) return f();
+  const L = [pieces, ombres]; const op = [1, .62];
+  L.forEach((e, i) => e.animate([{ opacity: op[i] }, { opacity: 0 }], { duration: 120, fill: 'forwards' }));
+  setTimeout(() => { f(); L.forEach((e, i) => { e.getAnimations().forEach(a => a.cancel()); e.animate([{ opacity: 0 }, { opacity: op[i] }], 190); }); }, 125);
+}
+// Change la disposition, puis fait glisser chaque élément de son ancienne place à la nouvelle
+const DOUX = { duration: 360, easing: 'cubic-bezier(.3,.1,.2,1)' };
+function bouger(f) {
+  const L = [plateau, $('campHaut'), $('campBas'), q('header'), q('.cote'), $('palette')], avant = L.map(e => e.getBoundingClientRect());
+  f(); if (calme.matches) return;
+  L.forEach((e, i) => {
+    const a = avant[i], b = e.getBoundingClientRect(); if (!b.width) return;
+    if (!a.width) return e.animate([{ opacity: 0, transform: i === 5 ? 'translateY(48px)' : 'none' }, { opacity: 1, transform: 'none' }], DOUX);
+    e.animate([{ transformOrigin: '0 0', transform: `translate(${a.x - b.x}px,${a.y - b.y}px)${i ? '' : ` scale(${a.width / b.width},${a.height / b.height})`}` }, { transformOrigin: '0 0', transform: 'none' }], DOUX);
+  });
+}
+// Passer de la vue 3D à la vue 2D : le plateau se redresse, les pièces changent de visage
+function changerVue(plat) {
+  if (J.plat === plat) return;
+  bouger(() => {
+    main = null; cases.classList.remove('saisie'); fermerPromo(); choisi = survol = -1;
+    J.plat = plat; geometrie(); coordonnees(); for (const x of dom) { x.dx = x.dy = 0; habiller(x, x.couche); } rafraichir(false); sauver();
+  });
+  if (calme.matches) return;
+  pieces.animate([{ opacity: 0 }, { opacity: 0, offset: .2 }, { opacity: 1 }], DOUX); ombres.animate([{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: .62 }], DOUX);
+}
+function aller(n) { n = Math.max(0, Math.min(coups.length, n)); if (n === vue) return; vue = n; choisi = -1; fermerPromo(); rafraichir(true); if (n === coups.length && fin && fin.type === 'mat') setTimeout(renverser, 500); else toc(150, .35); }
+function defaire() {
+  if (vue < coups.length) return aller(coups.length);
+  if (!coups.length) return;
+  demande++; attente = null; fermerPromo(); figer(); chute = 0;
+  const un = () => { pos.annuler(); coups.pop(); textes.pop(); cles.pop(); temps.pop(); };
+  un(); if (J.mode === 'ordi' && pos.trait !== J.camp && coups.length) un();
+  reste = temps[coups.length].slice(); averti = reste.map(x => x < 10000);                    // chacun retrouve le temps qu'il avait
+  vue = coups.length; choisi = -1; fin = verdict(); rafraichir(true); lancer(); toc(200, .5); sauver();
+  if (auTourDeLOrdi()) demander();
+  else if (J.mode === 'deux' && J.tourner) orienter(pos.trait < 0);
+}
+function commencer() {
+  demande++; attente = null; fermerPromo();
+  figer(); arrets.clear(); chute = 0; averti = [false, false]; const base = cadence().base || 0; reste = [base, base]; temps = [[base, base]];
+  pos = new Position(); coups = []; textes = []; cles = [cle()]; vue = 0; choisi = -1; fin = verdict();
+  const v = J.mode === 'ordi' && J.camp < 0;
+  if (v !== retourne) { retourne = v; coordonnees(); rafraichir(false); } else rafraichir(true);
+  sauver(); if (auTourDeLOrdi()) setTimeout(() => auTourDeLOrdi() && !attente && demander(), 500);
+}
+
+/* ---------- Ordinateur ---------- */
+let ouvrier = null;
+try { ouvrier = new Worker('moteur.js'); ouvrier.onmessage = e => recevoir(e.data); ouvrier.onerror = () => { ouvrier = null; if (attente) surPlace(attente); }; } catch { ouvrier = null; }
+function reglage() {
+  const o = J.niveau === 1 ? (Math.random() < .28 ? { profondeur: 1, large: 240, temps: 300 } : { profondeur: 2, large: 110, temps: 500 })
+    : J.niveau === 2 ? { profondeur: 4, large: 24, temps: 1500 } : coups.length < 8 ? { profondeur: 5, large: 16, temps: 1800 } : { temps: 2400 };
+  o.temps = Math.max(12, Math.min(o.temps, part() * .8)); return o;
+}
+// Avec pendule, l'ordinateur ménage son temps : une part de ce qui lui reste, plus l'essentiel de son ajout
+const part = () => J.cadence ? lireReste(rang(pos.trait)) / 30 + cadence().plus * .7 : 1e9;
+const surPlace = d => setTimeout(() => { if (attente === d) recevoir({ id: d.id, r: Echecs.chercher(d.fen, d.vues, { ...d.opt, temps: Math.min(700, d.opt.temps) }) }); }, 60);
+function demander() {
+  if (arrets.size) return;
+  attente = { id: ++demande, fen: pos.fen(), vues: cles.slice(0, -1), opt: reglage(), t: Date.now(), delai: Math.min(650, part() * .5) };
+  if (ouvrier) ouvrier.postMessage({ id: attente.id, fen: attente.fen, vues: attente.vues, opt: attente.opt }); else surPlace(attente);
+}
+function recevoir({ id, r }) {
+  if (!attente || attente.id !== id || !r) return;
+  const d = attente;
+  setTimeout(() => { if (attente !== d) return; attente = null; if (legaux.includes(r.m)) appliquer(r.m); }, Math.max(0, d.delai - (Date.now() - d.t)));
+}
+
+/* ---------- Jouer : toucher, glisser, clavier ---------- */
+const mien = c => c >= 0 && pos.t[c] * pos.trait > 0;
+const vise = c => choisi >= 0 && c >= 0 && legaux.some(m => dep(m) === choisi && arr(m) === c);
+const objet = c => dom.find(x => x.c === c);
+function choisir(c) {
+  if (choisi >= 0) { const a = objet(choisi); if (a) lever(a, 0); }
+  choisi = c; if (c >= 0) lever(objet(c), .13);
+  marquer(pos);
+}
+function jouerVers(a) {
+  const L = legaux.filter(m => dep(m) === choisi && arr(m) === a);
+  if (!L.length) return;
+  if (promo(L[0])) return ouvrirPromo(L, a);
+  appliquer(L[0]);
+}
+function ouvrirPromo(L, a) {
+  const e = $('promo'), pc = objet(choisi), s = pos.trait; pc.dx = pc.dy = 0; placer(pc, choisi, true); survol = -1; marquer(pos);
+  e.innerHTML = [5, 4, 3, 2].map(k => `<button data-k="${k}" aria-label="${NOMS[k]}" title="${NOMS[k]}" style="background-position:${(k - 1) * 20}% ${s > 0 ? 0 : 50}%"></button>`).join('');
+  e.hidden = false;
+  const [x, y] = lieu(a), W = plateau.clientWidth, H = plateau.clientHeight, w = e.offsetWidth, h = e.offsetHeight;
+  e.style.left = Math.max(4, Math.min(W - w - 4, x * W - w / 2)) + 'px'; e.style.top = Math.max(4, Math.min(H - h - 4, y * H - h * .42)) + 'px';
+  const ouvert = performance.now();                                // le toucher qui ouvre le choix ne doit pas choisir
+  e.onclick = v => { const b = v.target.closest('button'); if (!b || performance.now() - ouvert < 250) return; const m = L.find(z => promo(z) === +b.dataset.k); fermerPromo(); appliquer(m); };
+  if (clavier) e.firstChild.focus();
+}
+function fermerPromo() { $('promo').hidden = true; }
+
+// La case sous le doigt, et la pièce dont la tête dépasse sur cette case
+function viser(e, pos_ = pos) {
+  const r = plateau.getBoundingClientRect(), u = r.width / LARG, x = (e.clientX - r.left) / u - BORD, y = (e.clientY - r.top) / u / SIN - BORD;
+  const cs = (f, g) => f < 0 || f > 7 || g < 0 || g > 7 ? -1 : retourne ? g * 16 + 7 - f : (7 - g) * 16 + f;
+  const f = Math.floor(x), g = Math.floor(y), sol = cs(f, g), dv = cs(f, g + 1);
+  const p = dv >= 0 ? Math.abs(pos_.t[dv]) : 0;
+  return { sol, corps: !J.plat && p && Math.abs(x - f - .5) < .27 && g + 1 - y < Math.min(.36, TAILLE[p] * .5 / SIN - .5) ? dv : -1 };
+}
+let main = null;                                                  // geste en cours
+cases.addEventListener('pointerdown', e => {
+  if (e.button || main) return;
+  eveiller(); clavier = false; e.preventDefault();
+  if (peint) return designer(e);
+  if (!$('promo').hidden) { fermerPromo(); return choisir(-1); }
+  if (vue < coups.length) return;
+  if (!jouable()) return;
+  const { sol, corps } = viser(e), but = vise(corps) ? corps : vise(sol) ? sol : -1;
+  main = { id: e.pointerId, x: e.clientX, y: e.clientY, but, c: -1 };
+  try { cases.setPointerCapture(e.pointerId); } catch {}
+  if (but >= 0) return;
+  const c = mien(corps) && ciblesDe(corps).length ? corps : mien(sol) ? sol : -1;
+  if (c < 0) return choisir(-1);
+  main.c = c; main.deja = choisi === c; if (!main.deja) choisir(c);
+});
+cases.addEventListener('pointermove', e => {
+  if (!main || e.pointerId !== main.id || main.c < 0) return;
+  const dx = e.clientX - main.x, dy = e.clientY - main.y;
+  if (!main.tire && Math.hypot(dx, dy) < 7) return;
+  const pc = objet(main.c); if (!pc) return;
+  if (!main.tire) { main.tire = true; pc.el.classList.add('tire'); pc.om.classList.add('tire'); pc.el.style.zIndex = 95; cases.classList.add('saisie'); lever(pc, e.pointerType === 'touch' ? .55 : .3); }
+  pc.dx = dx; pc.dy = dy; pc.el.style.transform = pc.om.style.transform = `translate(${dx}px,${dy}px)`;
+  const s = viser(e).sol, n = vise(s) ? s : -1; if (n !== survol) { survol = n; marquer(pos); }
+});
+function lacher(e, annule) {
+  if (!main || e.pointerId !== main.id) return;
+  const g = main; main = null; cases.classList.remove('saisie');
+  if (annule) { survol = -1; if (g.c >= 0) { const pc = objet(g.c); if (pc) placer(pc, g.c, true); } return choisir(-1); }
+  if (g.tire) {
+    const s = viser(e).sol; survol = -1;
+    if (vise(s)) return jouerVers(s);
+    const pc = objet(g.c); placer(pc, g.c, true); toc(110, .3); return choisir(s === g.c ? g.c : -1);
+  }
+  if (g.but >= 0) { const v = viser(e); if (v.sol === g.but || v.corps === g.but) jouerVers(g.but); return; }
+  if (g.deja) choisir(-1);
+}
+cases.addEventListener('pointerup', e => lacher(e));
+cases.addEventListener('pointercancel', e => lacher(e, true));
+cases.addEventListener('click', e => {                            // clavier et lecteurs d'écran
+  if (e.detail) return;
+  const b = e.target.closest('button'); if (!b) return;
+  if (peint) { const c = +b.dataset.c, x = positionA(vue).t[c]; return element(x ? (x > 0 ? 4 : 5) : (c + (c >> 4)) % 2 ? 2 : 3); }
+  if (!jouable()) return;
+  eveiller(); const c = +b.dataset.c; curseur = c;
+  if (vise(c)) jouerVers(c); else if (mien(c) && c !== choisi) choisir(c); else choisir(-1);
+});
+cases.addEventListener('focusin', e => { const b = e.target.closest('button'); if (!b) return; curseur = +b.dataset.c; clavier = b.matches(':focus-visible'); marquer(); });
+cases.addEventListener('focusout', () => { if (clavier) { clavier = false; marquer(); } });
+cases.addEventListener('keydown', e => {
+  const d = { ArrowUp: 16, ArrowDown: -16, ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return;
+  e.preventDefault(); e.stopPropagation(); const n = curseur + (retourne ? -d : d); if (n & 0x88 || n < 0) return;
+  boutons[curseur].tabIndex = -1; boutons[n].tabIndex = 0; boutons[n].focus();
+});
+boutons[curseur].tabIndex = 0;
+addEventListener('keydown', e => {
+  if ($('reglages').open) return;
+  if (peint) { if (e.key === 'Escape') ouvrirPalette(false); return; }
+  if (e.key === 'Escape') { fermerPromo(); if (choisi >= 0) choisir(-1); }
+  else if (e.key === 'ArrowLeft') aller(vue - 1); else if (e.key === 'ArrowRight') aller(vue + 1);
+  else if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); defaire(); }
+});
+
+/* ---------- Commandes ---------- */
+$('annuler').onclick = () => { eveiller(); defaire(); };
+$('avant').onclick = () => { eveiller(); aller(vue - 1); };
+$('apres').onclick = () => { eveiller(); aller(vue + 1); };
+$('retourner').onclick = () => orienter(!retourne);
+$('pause').onclick = () => { eveiller(); arreter('pause', !arrets.has('pause')); sauver(); };
+$('reprendre').onclick = () => { eveiller(); arreter('pause', false); sauver(); $('pause').focus({ preventScroll: true, focusVisible: false }); };
+const quitter = () => { if (enMarche()) { arreter('pause', true); sauver(); } };   // page quittée pendant la partie : personne ne perd de temps
+document.addEventListener('visibilitychange', () => { if (document.hidden) quitter(); }); addEventListener('pagehide', quitter);
+$('v2').onclick = () => changerVue(true);
+$('v3').onclick = () => changerVue(false);
+$('son').onclick = () => { J.son = !J.son; eveiller(); panneau(); sauver(); if (J.son) setTimeout(toc, 60); };
+$('coups').onclick = e => { const b = e.target.closest('button'); if (b) aller(+b.dataset.n); };
+const reglages = $('reglages'), lu = n => q(`input[name=${n}]:checked`).value;
+function champs() {
+  const o = lu('mode') === 'ordi', [m, p] = lu('cadence').split('+').map(Number); $('fNiveau').hidden = $('fCamp').hidden = !o; $('fTourner').hidden = o;
+  $('ditTemps').textContent = m ? `${m < 60 ? m + ' min' : '1 h'} par joueur${p ? `, plus ${p} s à chaque coup` : ''}.` : 'Chacun prend le temps qu\'il veut.';
+}
+$('nouvelle').onclick = () => {
+  for (const [n, v] of [['mode', J.mode], ['niveau', J.niveau], ['camp', J.choixCamp], ['cadence', J.cadence]]) q(`input[name=${n}][value="${v}"]`).checked = true;
+  $('tourner').checked = J.tourner; champs(); arreter('dialogue', true); reglages.showModal();
+};
+reglages.addEventListener('change', champs);
+reglages.addEventListener('click', e => { if (e.target === reglages) reglages.close(); });
+reglages.addEventListener('close', () => arreter('dialogue', false));
+$('fermer').onclick = () => reglages.close();
+$('commencer').onclick = () => {
+  J.mode = lu('mode'); J.niveau = +lu('niveau'); J.choixCamp = +lu('camp'); J.camp = J.choixCamp || (Math.random() < .5 ? 1 : -1); J.tourner = $('tourner').checked; J.cadence = lu('cadence');
+  commencer(); reglages.close(); eveiller();
+};
+
+/* ---------- Couleurs : calculs ---------- */
+const rvb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const hexa = c => '#' + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+const mele = (a, b, t) => { const y = rvb(b); return hexa(rvb(a).map((v, i) => v + (y[i] - v) * t)); };
+const lin = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, srvb = v => v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055;
+const lum = h => { const [r, g, b] = rvb(h).map(lin); return .2126 * r + .7152 * g + .0722 * b; };
+const contraste = (a, b) => { const x = lum(a) + .05, y = lum(b) + .05; return x > y ? x / y : y / x; };
+// Rapproche une couleur du blanc ou du noir, juste assez pour qu'elle se lise sur son fond
+const lisible = (c, fond, min, vers) => { let t = 0; while (t < 1 && contraste(mele(c, vers, t), fond) < min) t += .04; return mele(c, vers, Math.min(1, t)); };
+const lab = h => { const [r, g, b] = rvb(h).map(lin), l = Math.cbrt(.4122 * r + .5363 * g + .0515 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b); return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s]; };
+const ecart = (a, b) => { const x = lab(a), y = lab(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+const tsl = h => { const [r, g, b] = rvb(h).map(v => v / 255), M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m, l = (M + m) / 2; return [d ? 60 * (M === r ? ((g - b) / d + 6) % 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4) : 0, d ? 100 * d / (1 - Math.abs(2 * l - 1)) : 0, 100 * l]; };
+const deTsl = (t, s, l) => { s /= 100; l /= 100; const a = s * Math.min(l, 1 - l); return hexa([0, 8, 4].map(n => { const k = (n + t / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); })); };
+function nommer(h) {
+  const [t, s, l] = tsl(h);
+  if (l > 94) return 'blanc'; if (l < 8) return 'noir'; if (s < 14) return l > 70 ? 'gris clair' : l > 32 ? 'gris' : 'gris foncé';
+  if (t > 14 && t < 66 && (l > 76 || (l > 58 && s < 60))) return 'beige';
+  return (t < 14 || t >= 346 ? 'rouge' : t < 48 ? (l < 48 || s < 55 ? 'brun' : t > 30 ? 'ocre' : 'orangé') : t < 68 ? 'jaune' : t < 162 ? 'vert' : t < 195 ? 'turquoise' : t < 254 ? 'bleu' : t < 296 ? 'violet' : 'rose') + (l > 72 ? ' clair' : l < 28 ? ' foncé' : '');
+}
+
+/* ---------- Couleurs : table, cadre, cases claires, cases foncées, Blancs, Noirs ---------- */
+const ORIGINE = '96301f-5b362a-c8a379-804b30-ebd2b7-4e3425';
+const AMBIANCES = [['Laque rouge', ORIGINE], ['Tournoi', '2b4a3a-33231a-e9e2c4-5b8752-f3e8cd-2a2725'], ['Minuit', '15264a-0d1730-c6d2e4-456396-f1ece0-223058'], ['Marbre', 'd6d1c7-2a2a2d-ece8e0-77767a-faf7f0-252528'],
+  ['Rouge et ivoire', '1d4a4c-25160f-ead8b4-8a6242-f6ecd6-a5201a'], ['Améthyste', '3b2353-281539-dccde6-84609f-f5ebf4-3f2459'], ['Sable et mer', 'e3cda4-a9794a-f4e8cc-5fa5a8-fdf7ea-24535f']];
+const PARTIES = ['Table', 'Cadre', 'Cases claires', 'Cases foncées', 'Blancs', 'Noirs'];
+const NUANCES = ['96301f 2b4a3a 15264a 3b2353 1c1c1e 7a4d2b d6d1c7 e3cda4', '5b362a 25160f 2a2a2d 0d1730 27402f 281539 a9794a d6d1c7', 'c8a379 ead8b4 e9e2c4 ece8e0 c6d2e4 dccde6 f0cbbb b8d8ce', '804b30 5b8752 456396 84609f 5fa5a8 b0563a 77767a 333336',
+  'ebd2b7 faf7f0 f3e8cd e0b25a c9cdd4 eab9a4 b4d6c6 c8daf0', '4e3425 252528 a5201a 223058 1d5a41 3f2459 24535f 9a5b22'].map(x => x.split(' ').map(y => '#' + y));
+const lire6 = x => /^([0-9a-f]{6}-){5}[0-9a-f]{6}$/.test(x) ? x.split('-').map(y => '#' + y) : null, ecrire6 = C => C.map(c => c.slice(1)).join('-');
+const actuelles = () => lire6(J.teinte) || lire6(ORIGINE);
+
+// Le sol de l'échiquier : trois aplats aux couleurs voulues, sous l'image neutre du grain
+function sol(C, plat) {
+  const k = plat ? 1 : Math.sin(Math.PI / 3), d = plat ? 0 : .6, h = plat ? 888 : 784.63, y = 44 * k + d; let t = '';
+  // l'image du grain assombrit un peu : on éclaircit d'autant, sans changer la nuance
+  const f = c => { const v = rvb(c), e = Math.min(1 / .9, 255 / Math.max(1, ...v)); return hexa(v.map(x => x * e)); };
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2) t += `M${44 + c * 100} ${(y + r * 100 * k).toFixed(2)}h100v${(100 * k).toFixed(2)}h-100z`;
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 888 ${h}" preserveAspectRatio="none"><path fill="${f(C[1])}" d="M0 0h888v${h}H0z"/><path fill="${f(C[2])}" d="M40.5 ${(40.5 * k + d).toFixed(2)}h807v${(807 * k).toFixed(2)}h-807z"/><path fill="${f(C[3])}" d="${t}"/></svg>`)}")`;
+}
+// Tout ce qui se lit sur la table ou sur le cadre s'accorde à leur couleur
+function accorder([table, cadre, clair, fonce, blancs, noirs]) {
+  const pale = lum(table) > .42; let haut, bas, a, b, k = 1;
+  for (; ; k -= .25) { haut = mele(table, '#ffffff', .13 * k); bas = mele(table, '#000000', (pale ? .2 : .34) * k); a = contraste('#ffffff', haut); b = contraste('#000000', bas); if (Math.max(a, b) > 5.4 || k <= 0) break; }
+  const sombre = a >= b, pur = sombre ? '#ffffff' : '#000000', pire = sombre ? haut : bas, encre = lisible(mele(table, pur, .9), pire, 6, pur), nuit = lum(table) < .02;
+  const [t, s] = tsl(table), chaud = t < 70 || t > 320, n = Math.min(1, s / 40), papier = deTsl(chaud ? 38 : t, chaud ? 62 * n : 30 * n, 94), acc = lisible(table, papier, 5.4, '#000000');
+  const eclats = ['#ffce54', '#4fb0ff', '#6fe08a', '#ff86b4'], voit = e => Math.min(ecart(mele(clair, e, .36), clair), ecart(mele(fonce, e, .36), fonce)), ec = eclats.find(e => voit(e) > .05) || eclats.sort((x, y) => voit(y) - voit(x))[0];
+  return {
+    laque: table, haut, bas, encre, encre2: sombre ? '#ffffff' : mele(encre, table, .2), sur: sombre ? bas : haut, doux: lisible(mele(table, encre, .72), nuit ? mele(haut, '#ffffff', .14) : pire, 4.6, pur),
+    voile: nuit ? 'rgb(255 255 255/.14)' : sombre ? 'rgb(0 0 0/.27)' : 'rgb(255 255 255/.5)', voile2: nuit ? 'rgb(255 255 255/.24)' : sombre ? 'rgb(0 0 0/.43)' : 'rgb(255 255 255/.78)',
+    papier, plume: deTsl(t, 36 * n, 11), ligne: deTsl(chaud ? 34 : t, chaud ? 46 * n : 26 * n, 81), gris: lisible(deTsl(t, 20 * n, 38), papier, 4.8, '#000000'), acc, vif: acc, al: sombre ? '#ffd262' : '#b9251a', surAl: sombre ? '#33150f' : '#ffffff',
+    or: contraste('#ffd262', pire) >= 3 ? '#ffd262' : encre, om: rvb(mele(table, '#000000', .87)).join(' '), eclat: rvb(ec).join(' '), coord: lisible(clair, cadre, 4.6, lum(cadre) < .18 ? '#ffffff' : '#000000'),
+    pB: `radial-gradient(circle at 34% 28%,${mele(blancs, '#ffffff', .75)},${blancs} 62%,${mele(blancs, '#000000', .3)})`, pN: `radial-gradient(circle at 34% 28%,${mele(noirs, '#ffffff', .45)},${noirs} 55%,${mele(noirs, '#000000', .55)})`
+  };
+}
+
+/* Pièces : chaque point reçoit sa couleur x la lumière + les reflets du vernis, à partir d'une planche neutre */
+const PLANCHES = { 3: ['pieces-ton.webp', .67, 2.2 / 1.2], 2: ['pieces2d-ton.webp', .735, 1] }, neutres = {};
+const TON = new Uint8ClampedArray(8192), REFLET = new Uint16Array(256), LUEUR = [1.04, 1, .955];
+for (let i = 0; i < 8192; i++) { const x = i / 1024; TON[i] = 255 * srvb(x < .5 ? x : 1 - .5 * Math.exp(1 - 2 * x)) + .5; }
+for (let i = 0; i < 256; i++) REFLET[i] = 1024 * lin(i);
+const gammes = (c, ref) => rvb(c).map((v, n) => { const a = Math.max(lin(v), 1e-5), g = new Uint16Array(256); for (let i = 0; i < 256; i++) { const d = lin(i) / ref; g[i] = 1024 * d * a ** (1 + .45 * (1 - Math.min(1, d))) * LUEUR[n]; } return g; });
+async function neutre(v, petit) {
+  const nom = v + (petit ? 'p' : ''); if (neutres[nom]) return neutres[nom];
+  const im = new Image(); im.src = PLANCHES[v][0]; await im.decode();
+  const w = im.naturalWidth >> (petit ? 1 : 0), h = im.naturalHeight / (petit ? 2 : 1), k = document.createElement('canvas'); k.width = w; k.height = h;
+  const g = k.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, w, h);
+  return neutres[nom] = { w, h, d: g.getImageData(0, 0, w, h).data };
+}
+function teindre(v, { w, h, d }, blancs, noirs) {
+  const H = h / 3, L = Math.round(w / 6 * PLANCHES[v][2]), o = new Uint32Array(w * h), ref = PLANCHES[v][1], gb = gammes(blancs, ref), gn = gammes(noirs, ref);
+  const bloc = (y0, rx, ry, dx, dy, lw, [R, V, B]) => {
+    for (let y = 0; y < H; y++) for (let x = 0; x < lw; x++) {
+      const p = ((y0 + y) * w + x) * 4, a = d[p + 3]; if (!a) continue;
+      const i = d[p], r = REFLET[d[((ry + y) * w + rx + x) * 4]]; o[(dy + y) * w + dx + x] = a << 24 | TON[B[i] + r] << 16 | TON[V[i] + r] << 8 | TON[R[i] + r];
+    }
+  };
+  bloc(0, 0, H, 0, 0, w, gb); bloc(0, 0, H, 0, H, w, gn); bloc(2 * H, L, 2 * H, 0, 2 * H, L, gb); bloc(2 * H, L, 2 * H, L, 2 * H, L, gn);
+  return png(w, h, new Uint8Array(o.buffer));
+}
+// Image PNG sans compression, prête tout de suite : l'encodeur du navigateur, lui, attend un moment de repos et retarde l'aperçu
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n; });
+function png(w, h, px) {
+  const l = w * 4 + 1, lots = Math.floor(65535 / l), nb = Math.ceil(h / lots), taille = 6 + nb * 5 + l * h, o = new Uint8Array(57 + taille), v = new DataView(o.buffer);
+  let p = 0, d = 0, a = 1, b = 0; const u32 = x => { v.setUint32(p, x); p += 4; }, crc = () => { let c = -1; for (let i = d; i < p; i++) c = CRC[(c ^ o[i]) & 255] ^ c >>> 8; u32(~c); };
+  u32(0x89504e47); u32(0x0d0a1a0a); u32(13); d = p; u32(0x49484452); u32(w); u32(h); o[p] = 8; o[p + 1] = 6; p += 5; crc();
+  u32(taille); d = p; u32(0x49444154); o[p++] = 0x78; o[p++] = 1;
+  for (let y = 0; y < h; y++) {
+    if (y % lots === 0) { const n = Math.min(lots, h - y) * l; o[p++] = y + lots >= h ? 1 : 0; v.setUint16(p, n, true); v.setUint16(p + 2, ~n, true); p += 4; }
+    b += a; p++; o.set(px.subarray(y * (l - 1), (y + 1) * (l - 1)), p);              // octet de filtre, puis la ligne
+    for (let i = p, z = p + l - 1; i < z; i++) { a += o[i]; b += a; if ((i & 2047) === 0) { a %= 65521; b %= 65521; } } a %= 65521; b %= 65521; p += l - 1;
+  }
+  u32(b * 65536 + a); crc(); u32(0); d = p; u32(0x49454e44); crc();
+  return new Blob([o], { type: 'image/png' });
+}
+const racine = document.documentElement, faits = {}, gardes = {}; let teinture = null, glisse = false;
+// Prépare la planche teinte, attend qu'elle soit lisible, puis la donne aux pièces d'un seul coup
+async function habit(v, petit) {
+  const C = lire6(J.teinte); if (!C) return;
+  const cle = C[4] + C[5] + (petit ? 'p' : ''); if (faits[v] === cle || (petit && faits[v] === C[4] + C[5])) return;
+  const N = await neutre(v, petit), url = URL.createObjectURL(teindre(v, N, C[4], C[5])), im = new Image(); im.src = url; await im.decode();
+  if (!J.teinte) return URL.revokeObjectURL(url);
+  racine.style.setProperty('--jeu' + v, `url(${url})`); faits[v] = cle;
+  const vieux = gardes[v]; gardes[v] = im; if (vieux) setTimeout(() => URL.revokeObjectURL(vieux.src), 1500);
+}
+async function habiter() {
+  if (teinture) return void (teinture = 'encore');
+  do { teinture = 'oui'; const v = J.plat ? 2 : 3;
+    try { await habit(v, glisse); racine.classList.remove('attente'); if (!glisse && teinture === 'oui') await habit(5 - v); } catch { racine.classList.remove('attente'); }
+  } while (teinture === 'encore');
+  teinture = null;
+}
+let anciens = null, vars = [];
+function peindre() {
+  const C = lire6(J.teinte), st = racine.style;
+  racine.classList.toggle('teint', !!C);
+  if (!C) { for (const k of [...vars, 'b3', 'b3a', 'b2', 'b2a', 'jeu3', 'jeu2']) st.removeProperty('--' + k); delete faits[2]; delete faits[3]; anciens = null; racine.classList.remove('attente'); return; }
+  const A = accorder(C), b3 = sol(C), b2 = sol(C, true); vars = Object.keys(A);
+  for (const k in A) if (st.getPropertyValue('--' + k) !== A[k]) st.setProperty('--' + k, A[k]);
+  if (!anciens || anciens[0] !== b3) { st.setProperty('--b3a', anciens ? anciens[0] : b3); st.setProperty('--b2a', anciens ? anciens[1] : b2); st.setProperty('--b3', b3); st.setProperty('--b2', b2); anciens = [b3, b2]; }
+  habiter();
+}
+function garderCouleurs() {                                       // et l'habit de la table, pour l'ouverture de la page
+  sauver();
+  try { const st = racine.style; if (J.teinte) localStorage.setItem('echecs.css', [...vars, 'b3', 'b2'].map(k => `--${k}:${st.getPropertyValue('--' + k)}`).join(';')); else localStorage.removeItem('echecs.css'); } catch {}
+}
+
+/* ---------- Couleurs : le panneau ---------- */
+let peint = false, partie = 3, main3 = [0, 0, 0];                 // panneau ouvert, élément choisi, ses trois réglages
+const PION = 'M26 91Q23 81 33 80Q43 70 43 58L36 55Q36 51 41 51A15 15 0 1 1 59 51Q64 51 64 55L57 58Q57 70 67 80Q77 81 74 91Z';
+function vignette(C) {
+  let c = ''; for (let r = 0; r < 5; r++) for (let f = 0; f < 4; f++) c += `<path fill="${C[(r + f) % 2 ? 3 : 2]}" d="M${20 + f * 26} ${20 + r * 26}h26v26h-26z"/>`;
+  const p = (k, x, y) => `<path transform="translate(${x} ${y}) scale(.36)" fill="${C[k]}" stroke="${mele(C[k], '#000000', .6)}" stroke-width="5" stroke-linejoin="round" d="${PION}"/>`;
+  return `<svg viewBox="0 0 96 124" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path fill="${C[0]}" d="M0 0h96v124H0z"/><path fill="${C[1]}" d="M11 11h85v113H11z"/>${c}${p(5, 41.5, 15)}${p(4, 15, 41)}${p(4, 67, 41)}${p(4, 41, 67)}</svg>`;
+}
+function panneauCouleurs() {
+  const C = actuelles(), a = J.teinte || ORIGINE, v = lire6(J.miennes);
+  $('pAmb').innerHTML = AMBIANCES.map(([n, x], i) => `<button data-i="${i}" aria-pressed="${a === x}">${vignette(lire6(x))}${n}</button>`).join('') +
+    `<button data-i="v" aria-pressed="${!!v && a === J.miennes}">${v ? vignette(v) : '<svg viewBox="0 0 96 88" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="var(--ligne)" d="M-40-40h176v168H-40z"/><path fill="none" stroke="var(--plume)" stroke-width="5" stroke-linecap="round" d="M48 30v28M34 44h28"/></svg>'}${v ? 'Les vôtres' : 'Composer'}</button>`;
+  $('pots').innerHTML = PARTIES.map((n, i) => `<button data-i="${i}" aria-pressed="${i === partie}" aria-label="${n}, ${nommer(C[i])}"><i style="--c:${C[i]}"></i>${n}</button>`).join('');
+  $('nuancier').innerHTML = NUANCES[partie].map(c => `<button data-c="${c}" aria-pressed="${c === C[partie]}" aria-label="${nommer(c)}" title="${nommer(c)}"><i style="--c:${c}"></i></button>`).join('');
+  reglettes(); remarque();
+}
+function reglettes() {
+  const c = actuelles()[partie], [t, s, l] = main3, n = nommer(c);
+  for (const [id, v, g] of [['rT', t, 'linear-gradient(90deg,' + [0, 60, 120, 180, 240, 300, 360].map(x => `hsl(${x} 72% 50%)`).join() + ')'], ['rS', s, `linear-gradient(90deg,${deTsl(t, 0, l)},${deTsl(t, 100, l)})`], ['rL', l, `linear-gradient(90deg,#000,${deTsl(t, s, 50)},#fff)`]]) {
+    const e = $(id); e.value = Math.round(v); e.style.setProperty('--g', g); e.style.setProperty('--c', c); e.setAttribute('aria-valuetext', id === 'rT' ? n : Math.round(v) + ' %');
+  }
+}
+function remarque() {
+  const C = actuelles(), e = $('pNote'), t = ecart(C[4], C[5]) < .17 ? 'Les deux camps se ressemblent beaucoup.' : ecart(C[2], C[3]) < .07 ? 'Les cases claires et foncées se confondent.' : '';
+  const x = t || "Touchez une pièce, une case ou la table."; if (e.textContent !== x) e.textContent = x; e.classList.toggle('alerte', !!t);
+}
+function element(i) { partie = i; const c = tsl(actuelles()[i]); main3 = [c[1] < 1 ? main3[0] : c[0], c[1], c[2]]; onglet(true); panneauCouleurs(); }
+function onglet(m) { $('palette').classList.toggle('mesure', m); $('oMes').setAttribute('aria-pressed', m); $('oAmb').setAttribute('aria-pressed', !m); }
+function designer(e) {                                            // toucher l'échiquier désigne ce que l'on veut colorer
+  const p = positionA(vue), { sol: c, corps } = viser(e, p), x = corps >= 0 ? p.t[corps] : c >= 0 ? p.t[c] : 0;
+  element(x ? (x > 0 ? 4 : 5) : c < 0 ? 1 : (c + (c >> 4)) % 2 ? 2 : 3);
+}
+function colorer(c) { const C = actuelles(); C[partie] = c; J.teinte = J.miennes = ecrire6(C); peindre(); }
+function ouvrirPalette(v) {
+  if (peint === v) return;
+  arreter('panneau', v); if (v) { if (choisi >= 0) choisir(-1); fermerPromo(); }
+  bouger(() => { peint = v; q('.table').classList.toggle('peindre', v); if (v) { onglet(false); const c = tsl(actuelles()[partie]); main3 = c; panneauCouleurs(); scrollTo(0, 0); } });
+  for (const b of document.querySelectorAll('.couleurs')) { b.setAttribute('aria-expanded', v); if (!v && b.offsetParent) b.focus({ preventScroll: true, focusVisible: false }); }
+  if (v) { $('palette').focus({ preventScroll: true, focusVisible: false }); for (const x of ['plateau-ton.webp', 'plateau2d-ton.webp']) new Image().src = x; neutre(J.plat ? 2 : 3, true).catch(() => {}); }
+}
+for (const b of document.querySelectorAll('.couleurs')) b.onclick = () => ouvrirPalette(!peint);
+$('pFin').onclick = () => ouvrirPalette(false);
+$('oAmb').onclick = () => onglet(false); $('oMes').onclick = () => onglet(true);
+$('pAmb').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const i = b.dataset.i;
+  if (i === 'v' && !lire6(J.miennes)) return element(partie);
+  const x = i === 'v' ? J.miennes : AMBIANCES[i][1]; J.teinte = x === ORIGINE ? '' : x; peindre(); garderCouleurs(); main3 = tsl(actuelles()[partie]); panneauCouleurs(); q(`#pAmb [data-i="${i}"]`).focus({ focusVisible: false });
+};
+$('pots').onclick = e => { const b = e.target.closest('button'); if (b) { element(+b.dataset.i); q(`#pots [data-i="${partie}"]`).focus({ focusVisible: false }); } };
+$('nuancier').onclick = e => { const b = e.target.closest('button'); if (!b) return; const c = b.dataset.c; colorer(c); main3 = tsl(c); garderCouleurs(); panneauCouleurs(); q(`#nuancier [data-c="${c}"]`).focus({ focusVisible: false }); };
+const poser = () => { if (glisse) { glisse = false; peindre(); garderCouleurs(); panneauCouleurs(); } };   // réglette relâchée : pièces en pleine finesse, choix enregistré
+for (const [i, id] of ['rT', 'rS', 'rL'].entries()) {
+  $(id).oninput = e => { main3[i] = +e.target.value; glisse = true; const c = deTsl(...main3); colorer(c); reglettes(); remarque(); for (const b of document.querySelectorAll('#nuancier [aria-pressed=true],#pAmb [aria-pressed=true]:not([data-i=v])')) b.setAttribute('aria-pressed', false); q(`#pots [data-i="${partie}"] i`).style.setProperty('--c', c); };
+  $(id).onchange = $(id).onblur = poser; $(id).onpointerup = () => setTimeout(poser);
+}
+q('.table').addEventListener('click', e => { if (peint && !e.target.closest('.plateau,.palette,header,button')) element(0); });
+
+/* ---------- Mémoire : la partie en cours est retrouvée à la prochaine visite, sur cet appareil ---------- */
+const CLE = 'echecs.v1', photo = () => ({ v: 1, J: { ...J }, coups: coups.slice(), retourne, temps: temps.map(t => t.map(Math.round)), reste: [0, 1].map(i => Math.round(lireReste(i))), chute });
+function sauver() { try { localStorage.setItem(CLE, JSON.stringify(photo())); } catch {} }
+function demarrer(d, premier) {
+  if (!d || d.v !== 1) try { d = JSON.parse(localStorage.getItem(CLE)); } catch { d = null; }
+  figer(); arrets.clear(); chute = 0; pos = new Position(); coups = []; textes = []; cles = [cle()]; fin = verdict();
+  if (d && d.v === 1 && Array.isArray(d.coups)) {
+    for (const k in J) if (d.J && typeof d.J[k] === typeof J[k]) J[k] = d.J[k];
+    retourne = !!d.retourne;
+    for (const m of d.coups) { if (fin || !legaux.includes(m)) break; textes.push(notation(pos, m, legaux)); coups.push(m); pos.jouer(m); cles.push(cle()); fin = verdict(); }
+  }
+  if (!/^\d+\+\d+$/.test(J.cadence)) J.cadence = '';
+  const paire = x => Array.isArray(x) && x.length === 2 && x.every(v => v >= 0), base = cadence().base || 0, juste = d && paire(d.reste) && Array.isArray(d.temps) && d.temps.length === coups.length + 1 && d.temps.every(paire);
+  reste = juste ? d.reste.slice() : [base, base]; temps = juste ? d.temps.map(t => t.slice()) : [...coups, 0].map(() => [base, base]); averti = reste.map(x => x < 10000);
+  if (juste && J.cadence && !fin && (d.chute === 1 || d.chute === -1)) { chute = d.chute; fin = verdict(); }
+  if (J.cadence && !fin && coups.length > 1) arrets.add('pause');       // partie retrouvée : les pendules attendent « Reprendre »
+  vue = coups.length; geometrie(); coordonnees(); for (const x of dom) habiller(x); rafraichir(false);
+  if (!lire6(J.teinte)) J.teinte = ''; if (!premier) { if (J.teinte && !faits[J.plat ? 2 : 3]) racine.classList.add('attente'); peindre(); }
+  if (fin && fin.type === 'mat') renverser();
+  if (auTourDeLOrdi()) demander();
+}
+demarrer({ v: 1 }, true);
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(photo);
+if (hot && hot.ready) hot.ready(demarrer); else demarrer(hot && hot.data);
+for (const f of ['pieces2d.webp', 'ombres2d.webp', 'pieces.webp', 'ombres.webp']) new Image().src = f;   // les deux vues prêtes d'avance
+new ResizeObserver(() => { if (choisi >= 0 && !main) { const pc = objet(choisi); if (pc) lever(pc, .13); } serrer(); }).observe(plateau);
+}
+</script>
+</body>
+</html>
